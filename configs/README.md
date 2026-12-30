@@ -12,7 +12,7 @@ Ubuntu Server 裸机 + ROCm）**逐字抓下来再脱敏**的在跑配置，不�
 | `systemd-fairshare-ai.live.service` | `/etc/systemd/system/fairshare-ai.service` | 生产 systemd 单元，与真机字节一致 |
 | `systemd-fairshare-ai.repo-template.service` | `/srv/llm/aifs/deploy/fairshare-ai.service` | 仓库模板，比 live 版旧，注释里写明了 `Restart=always` 的理由（见坑 A3） |
 | `client-providers-skeleton.json` | `/srv/llm/.qoder-cn/settings.json` 的 providers 段 | 骨架（key 名 + 非敏感值），演示客户端怎么指向 8080 |
-| `port-topology-cheatsheet.txt` | `ss -ltnp` + `systemctl` 现场摘录 | 谁在哪个端口、什么进程 |
+| `port-topology-cheatsheet.txt` | `ss -ltnp` + `systemctl` 现场摘录 | 端口绑定与进程小抄 |
 
 ## 脱敏规则
 

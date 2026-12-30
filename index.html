@@ -9,7 +9,7 @@
 </head>
 <body>
 <header class="hero"><div class="wrap"><h1>一块 7900 XTX 上的 1M 上下文</h1><p class="sub">Strata-rdna3 + Qwen4-35B-A3B（UD-IQ4_XS）在本机的<b>生产配置、实测数据、走过的坑</b>。目标只有一个：照着这份文档，你能把它部署出来，并用同样的验收指纹确认装对了。</p><p class="meta">取证日期 2026-12-30 · 所有数字来自本机 jsonl / 引擎日志实测 · 标识已脱敏（主机名、家目录、内网 IP 泛化；端口 / 进程名 / 文件名 / 参数 / 日志原文保持真实）</p><p class="tocnote">本页是单页文档：左侧（窄屏为顶部）锚点导航；配置实物在 <a href="configs/">configs/</a>，机器可读账本在 <a href="data/">data/</a>。</p></div></header>
-<nav class="toc" id="toc"><div class="wrap"><a href="#intro"><span>一 · 跑成了什么</span></a><a href="#concurrent"><span>二 · 如果想并发怎么办</span></a><a href="#ports"><span>三 · 谁在哪个端口</span></a><a href="#deploy"><span>四 · 部署步骤</span></a><a href="#fingerprint"><span>五 · 验收指纹</span></a><a href="#why"><span>六 · 为什么这么选</span></a><a href="#data"><span>七 · 实测账本</span></a><a href="#pitfalls"><span>八 · 走过的坑</span></a><a href="#redlines"><span>九 · 红线</span></a><a href="#configs"><span>十 · 配置附录</span></a><a href="#rollback"><span>十一 · 回滚与边界</span></a></div></nav>
+<nav class="toc" id="toc"><div class="wrap"><a href="#intro"><span>一 · 跑成了什么</span></a><a href="#concurrent"><span>二 · 如果想并发怎么办</span></a><a href="#deploy"><span>三 · 部署步骤</span></a><a href="#fingerprint"><span>四 · 验收指纹</span></a><a href="#why"><span>五 · 为什么这么选</span></a><a href="#data"><span>六 · 实测账本</span></a><a href="#pitfalls"><span>七 · 走过的坑</span></a><a href="#redlines"><span>八 · 红线</span></a><a href="#configs"><span>九 · 配置附录</span></a><a href="#rollback"><span>十 · 回滚与边界</span></a></div></nav>
 <main class="wrap">
 <section id="intro">
 <h2>一、这台机器跑成了什么</h2>
@@ -44,42 +44,39 @@
 <section id="concurrent">
 <h2>二、如果想并发怎么办</h2>
 
-<p>前提先把话说死：<b>这块卡上单路 1M 就是最优解，多路真并发结构性吃亏</b>——TTFT 严格等差（加一路就多等一整轮，串行铁证，见第六节）；≥64K 档聚合吞吐反而掉到单路的 <b>0.82–0.93x</b>；两路 1M 直接把锁页内存账打穿（详见第一、六节）。</p>
-
-<p>要同时伺候多个客户端，答案不是打开引擎 batch，而是<b>在引擎前面加一层排队代理</b>：一个 OpenAI 兼容的反向代理，做排队、限流、优先级、审计，请求一条一条按序放行。客户端不用改任何东西——<code>baseUrl</code> 指到代理（<code>http://&lt;LAN_IP&gt;:8080/v1</code>），引擎退到仅回环（<code>127.0.0.1:8081</code>）。</p>
-
-<p>本机在用的是 <b>aifs</b>：仓库 <a href="https://github.com/Pasumao/aifs">https://github.com/Pasumao/aifs</a>，npm 包名 <code>@pasumao/aifs</code>（注意 <code>npx</code> 必须写全 scoped 名 <code>npx @pasumao/aifs</code>，裸 <code>npx aifs</code> 会 404）。TypeScript 实现、零运行时依赖，含 systemd 单元模板与配置样例（托管单元见<a href="#deploy">第四节</a>步骤 4，在用的配置见<a href="#configs">第十节</a>附录）。</p>
-
-<p>一次真实负载（6 个 agent worker × C=1）的判据读数，数字出自机器可读账本 <a href="data/io-scheduler.json"><code>data/io-scheduler.json</code></a>：</p>
+<p>先说原理，钱能从哪儿省。一份请求的墙钟 = <b>prefill</b>（把 prompt 读进模型）+ <b>decode</b>（一个 token 一个 token 往外吐），两段都要占卡。想同时伺候多路只有两条路：</p>
 <ul>
-<li><b>并发 6 路时同时在飞恒为 1</b>：代理侧 2358 次采样、引擎侧 2351 次采样，maxRunning / maxActive 都是 1，没有任何一次 &gt;1，请求两两重叠 0 对——排队而不是并行，账是干净的。</li>
-<li><b>计算值 32 项全对</b>：6 个 worker 的标准答案共 32 项字段，产出逐字相符（唯一缺项：W_code 题尾没写 <code>sig_occurrences</code>，got=null，属抄写口径缺项不是算错）；6 个 worker 全部 exit 0、复核脚本全部匹配。</li>
-<li><b>等工具时槽让给别人</b>：64.81 s 的 tool 墙钟并集里 64.80 s 被引擎给别的 worker 干活盖住，校正后覆盖率 <b>0.9998</b>（未做跨机时钟校正的粗算是 0.9553，两口径并列、以校正口径为准）。</li>
-<li><b>审计零丢失</b>：磁盘 <code>audit.ndjson</code> 98 行 = 入队 98 = 派发 98 = 完成 98 = 指标计数 98，全部 HTTP 200、零错误零中止。</li>
-<li><b>诚实的账</b>：6 路并发的墙钟收益只有 <b>1.152x / 1.162x</b>（两种口径并列），因为引擎仍是单槽串行，收益全部来自把 tool 等待期让出去；排队中位 9.9 s 就是「公平」的标价（详表见第七节 7.5）。</li>
+<li><b>路 A · 打开引擎 batch</b>：多份请求真的一起进同一个 step。省的是「每一步的固定开销」，不省总 token 工时——所以 <b>decode 占比越高越划算，prefill 占比越高越亏</b>（长上下文的 prefill 本来只能一份一份做，batch 只是让它们在里面排队）。</li>
+<li><b>路 B · 引擎不动，前面加一层排队</b>：引擎仍旧单槽串行，代理把请求错峰放行，<b>把某一路等工具、等用户输入的空窗让给别的路</b>。收益上限=空窗占比，代价=排队等待。</li>
 </ul>
 
-<p class="note"><b>边界：</b>代理只实现 <code>/v1/chat/completions</code> 与 <code>/v1/models</code> 两条路由，其余 <code>/v1/*</code> 一律返回 501；上游非 2xx（含 429）原样透传，不做内部重试吸收。</p>
-</section>
-
-<section id="ports">
-<h2>三、谁在哪个端口</h2>
-
-<p>整套部署两个进程、两个端口，<b>只有 8080 对外</b>。</p>
-
-<table>
-<thead><tr><th>端口</th><th>绑定</th><th>进程 / 生命周期</th><th>干什么</th></tr></thead>
+<p>下面每一行都是本机跑过的并发模式与实测读数，比值一律<b>同版本、同流数</b>内部比（完整台架表与口径见第六节）。</p>
+<div class="tscroll"><table class="data">
+<thead><tr><th>并发模式</th><th>配置</th><th>实测</th><th>判决</th></tr></thead>
 <tbody>
-<tr><td><code>8080</code></td><td><code>0.0.0.0</code>（对外）</td><td><code>node …/aifs/dist/cli.js</code>，systemd <code>fairshare-ai.service</code></td><td>排队代理（可选层，见第二节）：OpenAI 兼容公开入口，排队 / 限流 / 优先级 / 审计。<b>客户端只需要知道这个端口</b>；不装代理时直接连 8081</td></tr>
-<tr><td><code>8081</code></td><td><code>127.0.0.1</code>（仅回环）</td><td><code>.venv/bin/python -m serve.server --engine strata --host 127.0.0.1 --port 8081</code>，systemd / <code>systemd-run --scope</code> 托管或直接命令行拉起（第四节步骤 4）</td><td>Strata 引擎本体（真实模型服务）。对外不可见，只接受代理转发与本机调试直连</td></tr>
-</tbody>
-</table>
+<tr><th>纯排队轮转（不开 batch，2 路）</th><td>64K 档 / 输出 256 tok</td><td class="num">聚合 22.1 vs 单路 21.9 = <strong>1.009x</strong>；TTFT 10.51 → 22.148 s</td><td>TTFT 严格等差就是串行铁证：吞吐没赚，第二路只多等一整轮</td></tr>
+<tr><th>长上下文 batch</th><td><code>--batch 2</code> + 32K 槽，≥64K 档</td><td class="num">同版聚合全在 <strong>0.82–0.93x</strong>（256K/2 路 5.5 vs 单路 5.6）；每路 decode 仍 244 tok/s</td><td>塌的是聚合、不是解码——串行 prefill 把墙钟吃光</td></tr>
+<tr><th>短上下文 batch</th><td><code>--batch 2 --batch-mtp</code> + 32K 槽</td><td class="num">2K/2 路 <strong>1.111x</strong>、16K/2 路 1.019x</td><td>只是摊薄固定开销，谈不上并发收益</td></tr>
+<tr><th>decode 主导 batch（唯一真赚的一档）</th><td><code>--batch 4</code> + 长输出 1024 tok</td><td class="num">2K 档 2 路 <strong>1.372x</strong>、4 路 <strong>1.876x</strong>（聚合 175.6 → 329.45）</td><td>要同时付三笔钱：窗口从 1M 降到 32K、专家槽被引擎自压到 10052、稳态 free 只剩 <strong>312 MiB</strong>（破 512 MiB 红线）</td></tr>
+<tr><th>换新引擎线换 batch</th><td>v2.1.0 线 <code>--batch 2</code></td><td class="num">2 路聚合 1.28x，代价单路 −38%、KV 命中 99.8% → 60%、16K 崩到 59 tok/s</td><td>跨版本只并列不相除；收益纯是多行摊薄 emit</td></tr>
+<tr><th>1M 槽硬塞 2 路</th><td><code>--batch-context 1M</code> × 2</td><td class="num">decode 掉到 <strong>17 tok/s</strong>（驱动暂停 GPU 220 s 搬内存）</td><td>判死：一份 1M 会话 = 10.31 GiB 锁页，两路加专家 arena 直接把内存账打穿</td></tr>
+<tr><th>排队层（路 B）</th><td>aifs <code>C=1</code>，6 个 agent worker 真实负载</td><td class="num">6 路墙钟 <strong>1.152x / 1.162x</strong>，同时在飞恒为 1，tool 空窗覆盖 <strong>0.9998</strong>，排队中位 9.9 s</td><td>收益最小但唯一自洽：不吃显存、不动引擎参数、1M 窗口保住</td></tr>
+</tbody></table></div>
 
-<p><b>怎么验（一句话）：</b><code>ss -ltnp</code> 应当只见 8080 在 <code>0.0.0.0</code>、8081 在 <code>127.0.0.1</code>；从局域网另一台机器打 <code>http://&lt;LAN_IP&gt;:8081/v1/models</code> 应当 connection refused（curl exit 7），打 <code>http://&lt;LAN_IP&gt;:8080/v1/models</code> 应当 200。若 8081 从外面也通，说明排队 / 鉴权 / 审计全被旁路，回去改引擎模板的 <code>host</code>。</p>
+<p class="note">读法：第 2、3、5 行是「看起来该赚、实测不赚」；第 4 行是真赚，但代价是把生产配置赖以成立的两个前提（1M 窗口、全专家驻留）卖掉；第 6 行是账算不过来，不是调参问题。所以拍板维持<b>单路 1M 串行</b>。</p>
+
+<h3>要并发就走路 B：推荐 aifs</h3>
+<p>本机在跑的就是它，做法三句话：代理顶在对外端口 <code>8080</code>，引擎改绑 <code>127.0.0.1:8081</code>（只接受本机与代理转发），客户端 <code>baseUrl</code> 一个字都不用改，前面就多了排队 / 限流 / 优先级 / 审计。不想要这层时把客户端直接指到 8081 即可——少一层，也就少了排队和鉴权。</p>
+<ul>
+<li>仓库 <a href="https://github.com/Pasumao/aifs">https://github.com/Pasumao/aifs</a>；npm 包名 <code>@pasumao/aifs</code>（注意 <code>npx</code> 必须写全 scoped 名 <code>npx @pasumao/aifs</code>，裸 <code>npx aifs</code> 会 404）。TypeScript 实现、零运行时依赖，自带 systemd 单元模板与配置样例。</li>
+<li>接入形态：OpenAI 兼容，只需要 <code>baseUrl</code> + 一把门票 key；托管单元与在用的配置分别在第三节步骤 4 和第九节附录里给了实物。</li>
+<li><b>边界</b>：只实现 <code>/v1/chat/completions</code> 与 <code>/v1/models</code> 两条路由，其余 <code>/v1/*</code> 一律返回 501；上游非 2xx（含 429）原样透传，不做内部重试吸收。</li>
+<li>六项判据的完整读数（代理侧 2358 / 引擎侧 2351 次采样 maxRunning=1、32 项计算值逐字相符、审计 98 行零丢失）见第六节 6.5，机器可读账本 <a href="data/io-scheduler.json"><code>data/io-scheduler.json</code></a>。</li>
+</ul>
 </section>
 
 <section id="deploy">
-<h2>四、部署步骤（照做能跑）</h2>
+<h2>三、部署步骤（照做能跑）</h2>
 
 <p>从零到「出模型」的有序清单。路径统一写成 <code>/srv/llm/…</code>、用户统一写 <code>llm</code>，换成自己的即可；<b>端口号、参数名、文件名、日志原文保持真实</b>，复现要逐字对。</p>
 
@@ -248,7 +245,7 @@ WantedBy=multi-user.target</code></pre>
 
 
 <section id="fingerprint">
-<h2>五、验收指纹（怎么确认装对了）</h2>
+<h2>四、验收指纹（怎么确认装对了）</h2>
 
 <p>给复现者自检用，也是这份实录性价比最高的一段：<b>五条引擎启动日志，数字必须逐字对上</b>。对不上不是「差不多就行」，每一条都指向一个具体的错法。</p>
 
@@ -297,9 +294,9 @@ WantedBy=multi-user.target</code></pre>
 </section>
 
 <section id="why">
-<h2>六、为什么这么选</h2>
+<h2>五、为什么这么选</h2>
 
-<h3>6.1 单路 1M，不开 batch：判决与铁证</h3>
+<h3>5.1 单路 1M，不开 batch：判决与铁证</h3>
 <p><b>TTFT 严格等差就是串行的铁证。</b>生产臂（无 batch）把 2 路请求同时丢进去，第一路和第二路的首字时间是「一份 prefill 的时间」的整数关系，不是并行：</p>
 <table>
 <thead><tr><th>档位（输出口径 256 tok）</th><th>第 1 路 TTFT</th><th>第 2 路 TTFT</th><th>第二路 ≈ 第一路的</th><th>读法</th></tr></thead>
@@ -316,7 +313,7 @@ WantedBy=multi-user.target</code></pre>
 
 <p><b>容量账（为什么 1M 只能配 1 路）：</b>1M 会话的 KV 是<b>按上限一次性锁死</b>的——完整 K/V 在锁页主机内存里，一份 1M 会话 = <b>10.31 GiB</b>；整机 GTT/锁页总额约 <b>31.4 GiB</b>，专家 arena 先吃掉 <b>16.25 GiB</b>。两路 1M 就是 20+ GiB，加 PLE 锁页后 64 GB 内存直接见底、动用 5.5 GiB swap，引擎日志给你这句：<code>the graphics driver paused the GPU for 220861 ms during this request while Linux moved memory the GPU uses</code>——驱动暂停 GPU 220 秒，读入掉到 623 tok/s。这不是调参问题，是账算不过来。</p>
 
-<h3>6.2 每槽单价不是常数（容量账怎么重算）</h3>
+<h3>5.2 每槽单价不是常数（容量账怎么重算）</h3>
 <p>「每槽固定 851 MiB」<b>已作废</b>：那是拿 512K 槽上下文撑出来的值（73 + 524288 × 1550 B ≈ 851 MiB），不是每槽固定成本。<code>session_bytes()</code> 里随槽长线性涨的项不少（page table、索引器池键、RoPE 表、<code>qsa_buffers_bytes</code>），q4_lite 几何下斜率约 <b>1550 B/格</b>，真常数只有约 73 MiB。按槽长重算（原版线口径）：</p>
 <table>
 <thead><tr><th>槽长</th><th>每槽占用（推算自斜率 + 实测锚点）</th><th>pinned（另算）</th></tr></thead>
@@ -328,7 +325,7 @@ WantedBy=multi-user.target</code></pre>
 </table>
 <p>再加两条：<code>--batch-mtp</code> 只多约 <b>33 MiB</b>；<code>--kv-resident</code> 有硬下限约 <b>32832</b>，再低退化。<b>教训：「实测单价」要标它是在哪个自变量取值上测的</b>——把某一点上的总量当常数外推，是容量规划最典型的错法。</p>
 
-<h3>6.3 batch 什么时候真的赚（以及代价）</h3>
+<h3>5.3 batch 什么时候真的赚（以及代价）</h3>
 <p>把并发臂按「谁主导墙钟」分开看，结论就清楚了（<b>比值一律是同版本同臂内部比，跨版本只并列</b>）：</p>
 <ul>
 <li><b>prefill 主导（长上下文、短输出）→ batch 一律亏。</b>64K / 256K 档 ≥64K 并发的同版比值全在 <b>0.82–0.93x</b>；256K/2 路聚合 5.5（老线）到 17.9（v2.1.0 长槽臂）。</li>
@@ -337,7 +334,7 @@ WantedBy=multi-user.target</code></pre>
 </ul>
 <p>也就是说：<b>唯一能自洽的 batch 收益，要同时付「放弃 1M 窗口 + 放弃全专家驻留 + 显存贴着红线」三笔钱。</b>所以拍板维持单路 1M 串行排队。</p>
 
-<h3>6.4 <code>--spec 3</code> 的净赢与盈亏平衡点</h3>
+<h3>5.4 <code>--spec 3</code> 的净赢与盈亏平衡点</h3>
 <p>七臂等宽对照（同版本、同题配对、<code>--suffix-draft 0</code>）定的：</p>
 <ul>
 <li><b>净赢 +4–6%</b>：spec3 相对 spec2 的步均产出 avg_T 从 1.75 → 2.12（+24.1%，<b>35:0 全胜</b>），每千 token 步数 −13.9%；逐题比值中位 <b>+6.4%</b>（bootstrap 95% [+0.6%, +8.7%]）。合并每题中位 185.0 → 187.9 tok/s（raw p = 0.0376，Holm 校正后 0.113 未过线）——所以<b>速度增益统计上不算硬，机制层（35:0）才是硬证据</b>。</li>
@@ -349,7 +346,7 @@ WantedBy=multi-user.target</code></pre>
 <p>另外试过用独立草稿器 DFlash2 替换 MTP，<b>全面更差</b>：36 对同题配对里 DF2 只赢 1 对，中位差 −26.6 / −24.4 / −26.9 tok·s⁻¹（16K/64K/256K）。根因：DF2 草稿器只看最后 2048 token（烧在 pack 头，kRing=2064），接受率随上下文单调掉（0.729 → 0.698 → 0.631），而 MTP 窗口 32768 所以持平（0.846 → 0.827 → 0.876）。约 2/3 落差来自接受率低、1/3 来自 draft 贵约 0.4 ms/window。</p>
 <p class="note"><b>反直觉但必须记住的一条：接受率高 ≠ 快。</b>DF2 spec7 臂接受率 0.6453 是三者最低，整体 decode 239.9 tok/s 却最高；而 D3 接受率 0.7592 与 MTP 的 0.7578 几乎相同，decode 却 217.7 &lt; 229.7。净速度 = 步均产出 ÷（verify + commit/emit + draft）的窗口成本，<b>宽度越大 draft 越贵</b>。</p>
 
-<h3>6.5 prefill 是个常数，唯一的杠杆是前缀复用</h3>
+<h3>5.5 prefill 是个常数，唯一的杠杆是前缀复用</h3>
 <p>实测 prefill 稳定在 <b>5700–6200 tok/s</b>，且<b>与并发路数无关</b>（各臂逐流 prefill 都落在这带：S 臂 16K 5980.5、64K 6236.6、256K 5880.5；批量臂逐流也仍是同量级）。含义有两层：</p>
 <ul>
 <li><b>1M 冷启动约 175–220 s 是物理下限</b>（1M ÷ 6000 ≈ 175 s），开 batch 不会让它变快——batch 只是把多份 prefill 排队做。</li>
@@ -357,15 +354,15 @@ WantedBy=multi-user.target</code></pre>
 </ul>
 <p>所以面向 agent 长会话的正确优化方向不是「多开几路」，而是<b>把公共前缀做稳、把快照池喂饱</b>。</p>
 
-<h3>6.6 引擎自己也会反对并发</h3>
+<h3>5.6 引擎自己也会反对并发</h3>
 <p>按「不减专家 + 槽流式」启动时，进程可能直接以 <b>exit 75 / exit 78</b> 退出。这不是崩溃，是引擎自检判定「流式并发不如排队」后的<b>协商性拒启</b>，把决定权交回给人（只有显式 <code>force_parallel: true</code> 才覆盖）。读成一条建议就好：这套容量账下并发确实不划算（坑 B4）。</p>
 
-<h3>6.7 升级到 v2.1.0 值不值（审计结论）</h3>
+<h3>5.7 升级到 v2.1.0 值不值（审计结论）</h3>
 <p>2026-12-30 用 worktree 另编了一份 v2.1.0（约 4 分钟增量编译），与生产二进制对比：净差仅 94 个文件、引擎内嵌版本仍是 0.1.49.1、文档逐字节相同。<b>新增的头条并发功能全部锁在 <code>batch &gt; 1</code> 分支</b>，单路 1M 只拿到「会话快照溢出到 SSD」（默认开）和几项可靠性修复，<b>速度零提升</b>。短上下文实测：2 路聚合仅 1.28x、单路 −38%、KV 命中 99.8% → 60%、16K 崩到 59 tok/s、窗口 routed 全 0%（收益纯是多行摊薄 emit）→ 串行调度仍更优；<code>BATCH_ADAPT</code> 默认翻转在本配置未生效；一个加宽臂被 <code>free ≥ 1500</code> 的预登记闸门正确拦下。<b>另外提醒：生产二进制的版本戳是 <code>f37edc6a</code>，与 v2.0.2 / v2.1.0 标签都不等价——跨版本比值只能并列，不能相除。</b></p>
 </section>
 
 <section id="data">
-<h2>七、实测账本</h2>
+<h2>六、实测账本</h2>
 
 <p>三张主账：<b>并发 × 上下文档位</b>、<b>解码带宽上限</b>、<b>投机解码对照</b>，外加跨版本并列、容量账、排队层实测。这张账是要拿来回账的，所以读之前先把口径钉住。机器可读版在 <a href="data/concurrency.json"><code>data/concurrency.json</code></a>、<a href="data/spec-decoding.json"><code>data/spec-decoding.json</code></a>、<a href="data/bandwidth.json"><code>data/bandwidth.json</code></a>、<a href="data/io-scheduler.json"><code>data/io-scheduler.json</code></a>；下面每张表下的「出处」行都指到具体台架与臂名。</p>
 
@@ -375,7 +372,7 @@ WantedBy=multi-user.target</code></pre>
 <ol class="rules"><li><strong>输出长度口径逐行标注</strong>（256 / 512 / 1024 tok）。同一配置 256 tok 与 1024 tok 的聚合差约 25%，因为短输出的分母里 prefill 占比高。</li><li><strong><code>measured</code> / <code>self_measured</code> 标记。</strong> JSON 里 <code>measured:false</code> = 推算或原文标注未实测；<code>self_measured:false</code> = 社区/他人报告，本机未复核，<strong>只作天花板参照，禁止与本机数字相除</strong>。</li><li><strong><code>‼超档</code></strong> = 该请求 prompt 长度超过该臂的 <code>--batch-context</code> 槽档，实际走的是流式 KV 换页，不是稳态；数字仍列出但不参与"能不能并发"的结论。</li></ol>
 <hr>
 
-<h3>7.1 并发 × 上下文档位</h3>
+<h3>6.1 并发 × 上下文档位</h3>
 <p>三套台架：<b>表 1 老线生产臂 + 批量臂（打生产口 8080 / 实验口 8095）</b>、<b>表 2 老线通道对照与控制组</b>、<b>表 3 v2.1.0 线</b>。列名统一，比值的分母都写在表下方。表 4 把「TTFT 等差即串行」这条铁证单独摊开。</p>
 
 <h6>表1 · 老线（f37edc6a）并发判决主表</h6>
@@ -416,7 +413,7 @@ WantedBy=multi-user.target</code></pre>
 <li><b>唯一 &gt;1.3x 的都是 decode 主导臂</b>（2K 短 prompt + 1024 tok 长输出：老线 A2d 1.312–1.343x、C4 四路 1.876x、v2.1.0 D2 两路 1.365x），但 C4 的代价写在表里：专家槽被压到 10052、free 只剩 312 MiB，已破 512 MiB 红线，属上限演示而非可用配置。</li>
 </ul>
 
-<h3>7.2 跨版本并列与显存 / 容量账</h3>
+<h3>6.2 跨版本并列与显存 / 容量账</h3>
 <p>表 5、表 6 是 v2.1.0 升级的账（<b>跨版本只并列不相除</b>）；表 7、表 8 是「每槽到底吃多少」的容量账与没闭环的现场闸门。</p>
 
 <h6>表5 · 跨版本并列（<strong>不相除</strong>）</h6>
@@ -440,7 +437,7 @@ WantedBy=multi-user.target</code></pre>
 <p><strong>这张表说明了什么</strong>：现场闸门把并发堵死了 —— 抬环的那臂因 free 1210 &lt; 1500 被自动跳过，硬开则 exit 75/78 自检会减半重启或拒启；<strong>不是"不想并发"，是 512 MiB 红线 + 每路 541 MiB 这两个数一起不允许</strong>。</p></blockquote>
 <hr>
 
-<h3>7.3 解码带宽上限</h3>
+<h3>6.3 解码带宽上限</h3>
 <p>「这块 XTX 到底该跑多快」的答案是分层锚，不是一个数。三个上限锚 + 本机落点如下（<b>注意本机 gfx1100 的顺序读上限未实测，638.5 GB/s 是 R9700 / gfx1201 平台的数，只能当乐观上界</b>）：</p>
 
 <h6>表11 · 三个天花板锚点 + 本机落点</h6>
@@ -475,7 +472,7 @@ WantedBy=multi-user.target</code></pre>
 <div class="tscroll"><table class="data"><thead><tr><th>条目</th><th>判定</th><th>原因</th></tr></thead><tbody><tr><td>CPU 专家池 miss 路径带宽（DRAM 42.55 GB/s + PCIe 28.9 GB/s）</td><td>不适用于本机</td><td>作者实测的另一条路径；本机全 10240 专家驻显存、专家缓存命中率 100%（引擎日志 198949/199040），零 miss</td></tr><tr><td>『本机隐含 637–640 GB/s 已到顺序读天花板』</td><td>作废（口径误用）</td><td>637–640 GB/s 是 R9700/gfx1201 平台的顺序读实测，本机 XTX 未测；且本机是散读，拿顺序读上界宣称“已到达天花板”不成立</td></tr><tr><td>『bs=1 解码是带宽绑，所以带宽没跑满是 kernel 写得差』</td><td>作废（两句话并存）</td><td>vLLM 官方博客同时承认“理想 bs=1 是带宽绑”与“小层 eager 时启动开销主导、GPU 空转”；本机属后者为主 —— 图与融合把现实拉回理想，不是单纯 kernel 带宽问题</td></tr></tbody></table></div><ul><li><b>未实测：</b>XTX 自己的顺序读上限（作者 637–640 是 R9700 平台）</li><li><b>未实测：</b>本机缺口分配的逐项实测（STRATA_DECODE_TIMING=1 与 STRATA_VERIFY_PROFILE=1 未跑，后者会拖慢解码，只作对比不作测速）</li><li><b>未实测：</b>GPU_MAX_HW_QUEUES=16 对本机 decode 的 micro 影响（作者注 gfx1200/1201 上“5 队列比 16 队列省 2–3.6%”，未在本机验证）</li><li><b>未实测：</b>--spec 4 / --spec-min-p 组合在本机的 A/B（只有 MTP vs DF2 的 spec3/5/7 对照）</li><li><b>未实测：</b>换结构化 fixture 后本机的接受率上限（杠杆最大、不动带宽，未测）</li></ul>
 </div>
 
-<h3>7.4 投机解码对照</h3>
+<h3>6.4 投机解码对照</h3>
 <p>两轮实验：第一轮在<b>生产环 49152 + GPU 视觉</b>下比 MTP（spec3）与 DFlash2（spec7 / spec3），512 tok 输出口径、短提示词三类 fixture（表 9）；第二轮是<b>严格等宽</b>对照（都加 <code>--suffix-draft 0</code>），真实题目 fixture、自然停止口径、逐题配对（表 10）。</p>
 
 <h6>表9 · MTP vs DFlash2（生产环 49152 + 视觉 GPU，512 tok 输出，9 题合并）</h6>
@@ -497,14 +494,14 @@ WantedBy=multi-user.target</code></pre>
 </div>
 
 <div class="voided">
-<h4>7.4 的两条口径警告（本轮没测到的地方）</h4>
+<h4>6.4 的两条口径警告（本轮没测到的地方）</h4>
 <ul>
 <li><b>本轮全部等宽对照都在 <code>--suffix-draft 0</code> 下做。</b>生产默认 <code>suffix_draft=3</code> 会把 <code>--spec 3</code> 变成 mtp_max_t=3 / 实际 verify 窗口 5，<b>生产口径的 spec2 vs spec3 未测</b>（对应臂被砍）。M4 臂样本不足（n_items 最多 2），不进任何结论。</li>
 <li><b>配对只配到题目、配不到输出长度</b>：契约省略 temperature/top_p/top_k，走 thinking 采样（temp 1.0, top_p 0.95, top_k 20），解码本身是随机的。所以统计主报<b>每题中位</b>而不是 token 加权聚合值——M3/64K 两者差到 260.3 vs 190.4，因为有一条复读 79009 token 的样本把聚合值抬了上去。另：所谓「纯冷」仍命中公共系统提示前缀（每臂 38/39 条 cache_n 非零，<code>log_cache_n</code> 恒 6017）——<b>跨臂同口径可比，但绝对时长比真正新会话快</b>。</li>
 </ul>
 </div>
 
-<h3>7.5 可选组件：排队层的实测（简表）</h3>
+<h3>6.5 可选组件：排队层的实测（简表）</h3>
 <p>如果你在意的不是「同时跑几个模型」而是「多个 agent 抢一个模型时谁先答」，并发应该做在上层排队而不是引擎 batch。下面是一次 6 worker × C=1 的真实 agent 负载压测（<b>即<a href="#concurrent">第二节</a>那层排队代理的实测数据，不是部署必需</b>）：</p>
 <h6>表13 · queueMs 分布（C=1，排队时长即串行化的直接代价）</h6>
 <div class="tscroll"><table class="data"><thead><tr><th>优先级组</th><th>n</th><th>min</th><th>中位</th><th>p90</th><th>p95</th><th>max</th><th>均值</th><th>备注</th></tr></thead><tbody><tr><td>io（baseLevel 5）</td><td class="num">34</td><td class="num">1160</td><td class="num"><strong>8886.0</strong></td><td class="num">15575</td><td class="num">18995</td><td class="num">20229</td><td class="num">8643.8</td><td>tool 返回票也落这组</td></tr><tr><td>default（baseLevel 2）</td><td class="num">31</td><td class="num">1</td><td class="num"><strong>10391</strong></td><td class="num">21429</td><td class="num">22039</td><td class="num">30824</td><td class="num">10915.8</td><td>min=1 是首回空闲直发</td></tr><tr><td>batch（baseLevel 0）</td><td class="num">33</td><td class="num">1835</td><td class="num"><strong>11122</strong></td><td class="num">18954</td><td class="num">19223</td><td class="num"><strong>53665</strong></td><td class="num">12320.6</td><td>最长一条 = 靠 aging 熬到 5 级才派发</td></tr><tr><th>全部</th><td class="num">98</td><td class="num">1</td><td class="num">9872.5</td><td class="num">18995</td><td class="num">21429</td><td class="num">53665</td><td class="num">10600.6</td><td>98 条审计记录 = 98 次派发</td></tr></tbody></table></div>
@@ -517,8 +514,8 @@ WantedBy=multi-user.target</code></pre>
 <hr>
 <p class="note">作废与保留并存的三条：「并发 6 路 = 6 倍吞吐」<b>作废</b>（墙钟收益只有 1.152x / 1.162x，引擎本身仍是单槽串行，收益全来自把 tool 等待期让给别人）；「tool 覆盖率 0.9553」<b>以校正口径 0.9998 为准</b>（跨机时钟差 8085.69 ms 未校正时会压低）；「内存审计接口只回 50 行 = 丢日志」<b>作废</b>（那是读取默认 limit，按 <code>limit=200</code> 取回后与磁盘 98 条完全相等）。</p>
 
-<h3>7.6 结论卡与数据侧作废清单</h3>
-<p>表 15 是这一整章的一句话版本（也是 <a href="#fingerprint">第五节</a>验收要对齐的目标态）；表 16 是<b>被实测推翻但仍留在账本里的旧结论</b>——照做的人如果从别处抄到过它们，以这张表为准。</p>
+<h3>6.6 结论卡与数据侧作废清单</h3>
+<p>表 15 是这一整章的一句话版本（也是 <a href="#fingerprint">第四节</a>验收要对齐的目标态）；表 16 是<b>被实测推翻但仍留在账本里的旧结论</b>——照做的人如果从别处抄到过它们，以这张表为准。</p>
 <h6>表15 · 生产最终配置与一句话判决</h6>
 <div class="tscroll"><table class="data"><thead><tr><th>项</th><th>取值</th><th>依据（同版内实测）</th></tr></thead><tbody><tr><th>引擎线</th><td>生产 8080 = 老线 stamp <code>f37edc6a</code>（新线数字只并列，不做跨版本差值）</td><td>12-30 10:42 用户切回 orig；生效配置随时可能被重新生成，取数前先看 <code>updatedAt</code></td></tr><tr><th>并发</th><td><strong>单路，不开 <code>--batch</code></strong></td><td>长 prompt 起 batch 只有 0.94–1.02x；64K/256K 档聚合反而降</td></tr><tr><th>上下文</th><td><strong><code>--max-context 1048576</code>（单流 1M）</strong></td><td>1M 冷启 TTFT 220.877 s、prefill 4694.0、decode 162.5、接受率 70.98%、零 WARNING</td></tr><tr><th>投机</th><td><strong><code>--spec 3</code></strong>（<code>--suffix-draft</code> 默认 3 保持，窗口 up to 5）</td><td>等宽阶梯 M3 最优；<code>--spec 4</code> 未跑完，不作升级依据</td></tr><tr><th>驻留</th><td><strong><code>--kv-resident 49152</code></strong>（低于 <code>kVerifyPolicyT</code> 推出的硬下限 32832 会被自抬）</td><td>终局拍板四项指纹全过；<code>--kv-resident 20480</code> 会被抬到 32832 并挤掉 13 个专家 → 出现两条 WARNING</td></tr><tr><th>专家</th><td><strong><code>--expert-cache 10240</code> = 16.25 GiB</strong></td><td>缺 373/10240（3.6%）时日志仍报 <code>expert cache hit rate 100.0%</code>，冷专家可让、热专家不能让</td></tr><tr><th>视觉</th><td><strong><code>--vision gpu</code>（占 951 MiB）</strong></td><td>挪到 CPU 不掉速、返还 951 MiB，但生产要保功能，作为"腾显存的第一颗螺丝"备用</td></tr><tr><th>其它</th><td><code>--pcie-frac 0</code>、<code>--vram-reserve-mib 640</code>（日志自认 512 是测过的口径）、<code>--ple-io mmap</code>（VmLck 仅 16.25 GiB）、<code>--mtp mtp-rt</code>、<code>--prefill 32768</code>、<code>--kv int8</code></td><td>生产真实 args 里<strong>没有</strong> <code>--schedule</code>；<code>strings</code> 审计确认二进制已支持 <code>fifo/throughput/balanced/chat/radiance</code></td></tr><tr><th>长档唯一有效杠杆</th><td><strong>前缀/会话缓存复用</strong>（256K TTFT 51.6 s → 1.4 s）</td><td>不是并发、不是 batch；prefill 与路数无关（恒定 5700–6200 tok/s）</td></tr><tr><th>未结案 ①</th><td>距社区同卡天花板还差的 <strong>22–30% 软件税</strong>，五层份额仍是推断</td><td>需 <code>STRATA_DECODE_TIMING=1</code>（安全）+ <code>STRATA_VERIFY_PROFILE=1</code>（会拖慢 decode，只用于一次性剖面）做逐层实测</td></tr><tr><th>未结案 ②</th><td><code>suffix=3</code> 生产口径下的等宽 spec 实测缺失</td><td>表10 的阶梯是 <code>--suffix-draft 0</code> 严格等宽台</td></tr><tr><th>未结案 ③</th><td>1M 会话缓存溢出落 SSD 的读回时长（作者只测到 300–500 MiB / 0.1–0.3 s，一份 1M 快照 12.87 GiB 线性推 <strong>2.6–7.7 s</strong>）</td><td><strong>推算未实测</strong>（<code>measured:false</code>）；预算 = min(每槽需要, 磁盘可用÷8)，/home 约 120 G → 预算 ≈15 GiB，几乎被一份快照吃满</td></tr></tbody></table></div>
 <blockquote class="src"><p><strong>出处</strong>：生产终局拍板台账与并发台账（表1–表4 实测台汇总，数字已全部收录进 <code>data/*.json</code>）。</p>
@@ -530,8 +527,8 @@ WantedBy=multi-user.target</code></pre>
 </section>
 
 <section id="pitfalls">
-<h2>八、走过的坑</h2>
-<p>每一条都是这台机器真实付过的学费，按「现象 → 根因 → 修法 → 教训」压缩。编号沿用原始台账（A 部署权限 / B 引擎参数与显存 / C 测量判读 / D 跨平台运维 / E 作废更正），跳掉的编号是与本站无关的话题。<b>E 组务必读完</b>——那里放着被实测推翻的旧结论，从别处抄数据前先来这里对账。实物配置见 <a href="#configs">第十节</a>。</p>
+<h2>七、走过的坑</h2>
+<p>每一条都是这台机器真实付过的学费，按「现象 → 根因 → 修法 → 教训」压缩。编号沿用原始台账（A 部署权限 / B 引擎参数与显存 / C 测量判读 / D 跨平台运维 / E 作废更正），跳掉的编号是与本站无关的话题。<b>E 组务必读完</b>——那里放着被实测推翻的旧结论，从别处抄数据前先来这里对账。实物配置见 <a href="#configs">第九节</a>。</p>
 
 <h3>A. 部署、权限与安装</h3>
 <h4>A2. <code>setsid nohup</code> 起的服务，SSH 会话一回收就死</h4>
@@ -547,7 +544,7 @@ WantedBy=multi-user.target</code></pre>
 
 <h3>B. 引擎参数、显存与内存</h3>
 <h4>B1. <code>server.pid</code> 记的是外壳 bash，且曾与其它常驻服务同进程组 —— 严禁组信号杀</h4>
-<ul><li><strong>事故</strong>：按进程组发信号停模型服务，把一个同 PGID 的常驻 node 服务一起打死了。这台机器出过两次同类事故。</li><li><strong>根因</strong>：<code>server.pid</code> 里是 <code>serve.server</code> 的外壳 bash，实测其 PGID（<code>650773</code>）与另一个 node 常驻服务相同；<code>kill -- -PGID</code> / <code>os.killpg</code> / <code>pkill -f</code> / <code>killall</code> 都会命中整组。引擎控制脚本 <code>strata-ctl.sh</code> 还有一条「单 PID 停不掉就升级杀组」的兜底分支，别触发它。</li><li><strong>修法</strong>：只按<strong>精确单 PID</strong>发信号，发前核对 starttime + cmdline（配合 A5）；停服走 <code>systemctl stop</code> 对应单元。</li><li><strong>教训</strong>：<strong>在有共享祖先的进程树里「按名字 / 按组清理」就是随机爆破</strong>（已进第九节红线清单）。</li></ul>
+<ul><li><strong>事故</strong>：按进程组发信号停模型服务，把一个同 PGID 的常驻 node 服务一起打死了。这台机器出过两次同类事故。</li><li><strong>根因</strong>：<code>server.pid</code> 里是 <code>serve.server</code> 的外壳 bash，实测其 PGID（<code>650773</code>）与另一个 node 常驻服务相同；<code>kill -- -PGID</code> / <code>os.killpg</code> / <code>pkill -f</code> / <code>killall</code> 都会命中整组。引擎控制脚本 <code>strata-ctl.sh</code> 还有一条「单 PID 停不掉就升级杀组」的兜底分支，别触发它。</li><li><strong>修法</strong>：只按<strong>精确单 PID</strong>发信号，发前核对 starttime + cmdline（配合 A5）；停服走 <code>systemctl stop</code> 对应单元。</li><li><strong>教训</strong>：<strong>在有共享祖先的进程树里「按名字 / 按组清理」就是随机爆破</strong>（已进第八节红线清单）。</li></ul>
 <h4>B2. <code>--mmap-experts</code> 是伪装成省显存开关的性能炸弹</h4>
 <ul><li><strong>现象</strong>：加上后确实起来了，但 decode 明显变慢、prefill 掉到 <b>4.5–5.3K tok/s</b>，日志里 <code>R4 hit path ON</code> / <code>token graph hit path</code> 两行<strong>消失</strong>，代之以 <code>decode waited ~986 ms in ~4102 fetches</code>。</li><li><strong>根因</strong>：它让专家池<strong>退出</strong> <code>ArenaExpertSource</code>（16.3 GiB 锁页池）退回 <code>FileExpertSource</code>，「全专家在显存、图内直算」这条路没了，每次路由跨文件搬权重；还顺带把 <code>expert cache auto</code> 带歪成 10,026/10240（缺 214 个走 CPU 路由）。</li><li><strong>修法</strong>：不要用。另：<code>decode expert cache hit rate</code> 这行在 <code>req_look=0</code> 形态下<strong>不打是正常且最好的</strong>，该盯的是上面那两行形态声明。</li><li><strong>教训</strong>：「省显存」先问省的是哪一层；验收看<strong>引擎自己声明形态的日志行</strong>，不是看进程活着。</li></ul>
 <h4>B3. <code>STRATA_MS_SLOT_RESIDENT</code> 在单卡 <code>--batch</code> 分支根本不读</h4>
@@ -588,7 +585,7 @@ WantedBy=multi-user.target</code></pre>
 <p><strong>还有一条方法论层面的更正</strong>：早期「容量表」里的多数格子是<strong>推算而非实测</strong>（比如 96K 余约 777 MiB、128K 破线）。任何容量表都必须显式标「推算未实测」，并在真机启动后拿 <code>expert_slots</code>、<code>vram_free_mib</code>、<code>host memory lock</code> 三行日志对账。把推算写进公开文档而不标注，是最容易被读者当成事实拿走的东西。</p></div>
 </section>
 <section id="redlines">
-<h2>九、红线（别踩）</h2>
+<h2>八、红线（别踩）</h2>
 
 <p>这份清单不是风格建议，每一条背后都是一次真实事故或一次源码级核实。</p>
 
@@ -636,7 +633,7 @@ WantedBy=multi-user.target</code></pre>
 </section>
 
 <section id="configs">
-<h2>十、配置附录（全量实物）</h2>
+<h2>九、配置附录（全量实物）</h2>
 
 <p>下面这些是从真机<b>逐字抓下来再脱敏</b>的在跑配置，不是手写示例（抓取 2026-12-30 15:30，全程只读）。同一批文件也在仓库 <code>configs/</code> 目录下，可直接下载比对。脱敏规则：密钥/令牌一律占位符（<code>&lt;API_KEY&gt;</code> / <code>&lt;ADMIN_TOKEN&gt;</code>）、内网 IP 泛化成 <code>&lt;LAN_IP&gt;</code>、<code>ss</code> 输出里的 PID 泛化成 <code>&lt;PID&gt;</code>、家目录泛化成 <code>/srv/llm/…</code>。<b>端口号、进程名、文件名、参数名、日志原文保持真实</b>——复现需要。</p>
 
@@ -649,7 +646,7 @@ WantedBy=multi-user.target</code></pre>
 <tr><td><code>systemd-fairshare-ai.live.service</code></td><td><code>/etc/systemd/system/fairshare-ai.service</code></td><td>生产 systemd 单元，与真机字节一致</td></tr>
 <tr><td><code>systemd-fairshare-ai.repo-template.service</code></td><td><code>/srv/llm/aifs/deploy/fairshare-ai.service</code></td><td>仓库模板，比 live 版旧，注释里写明了 <code>Restart=always</code> 的理由（见坑 A3）</td></tr>
 <tr><td><code>client-providers-skeleton.json</code></td><td><code>/srv/llm/.qoder-cn/settings.json</code> 的 providers 段</td><td>骨架（key 名 + 非敏感值），演示客户端怎么指向 8080</td></tr>
-<tr><td><code>port-topology-cheatsheet.txt</code></td><td><code>ss -ltnp</code> + <code>systemctl</code> 现场摘录</td><td>谁在哪个端口、什么进程</td></tr>
+<tr><td><code>port-topology-cheatsheet.txt</code></td><td><code>ss -ltnp</code> + <code>systemctl</code> 现场摘录</td><td>端口绑定与进程小抄</td></tr>
 </tbody></table>
 <h5>脱敏规则</h5>
 <p>密钥/令牌一律替换为 <code>&lt;REDACTED_用途&gt;</code>：引擎 api_key、代理 <code>upstream.apiKey</code>、<code>clientKeys.*</code>、<code>adminToken</code>。内网 IP 泛化为 <code>&lt;LAN_IP&gt;</code>；ss 输出里的 PID 泛化为 <code>&lt;PID&gt;</code>（PID 是易变值，写死反而误导）。</p>
@@ -952,9 +949,9 @@ WantedBy=multi-user.target</code></pre></details>
 </section>
 
 <section id="rollback">
-<h2>十一、回滚与已知边界</h2>
+<h2>十、回滚与已知边界</h2>
 
-<h3>11.1 已知边界（照做的人应该知道的天花板）</h3>
+<h3>10.1 已知边界（照做的人应该知道的天花板）</h3>
 <table>
 <thead><tr><th>边界</th><th>具体表现</th></tr></thead>
 <tbody>
@@ -965,7 +962,7 @@ WantedBy=multi-user.target</code></pre></details>
 </tbody>
 </table>
 
-<h3>11.2 回滚路径</h3>
+<h3>10.2 回滚路径</h3>
 <ol class="checks">
 <li><b>引擎回滚</b>：引擎实际加载的就是那份模板 JSON（对应本仓库 <code>configs/engine-qwen4-orig.json</code>，真机上叫 <code>qwen4.json</code>）。回滚 = 把模板恢复成改前备份 + 重启引擎。<b>自编译引擎的回滚靠「旧 build 目录/worktree 不删」</b>：新版本永远另开一棵 worktree + 独立 build 目录 + 独立端口（本机实验口 8095），生产二进制不原地覆盖，平时根本不需要回滚动作。</li>
 <li><b>改坏之后的核验手段</b>：拿改前备份和现用模板做 diff，差异应当恰好等于你预期的那几行。这一步比任何口头保证都管用。</li>
