@@ -1,31 +1,25 @@
-端口拓扑小抄（2026-12-30 15:30 真机只读取证，主机名已泛化为 <HOST>，内网 IP 已泛化为 <LAN_IP>）
+端口拓扑小抄（2026-12-30 15:30 真机只读取证；主机名泛化为 <HOST>，内网 IP 泛化为 <LAN_IP>，PID 泛化为 <PID>）
 
-$ ss -ltnp | grep -E ':808[0-9]|:8460'
+$ ss -ltnp | grep -E ':808[0-9]'
 State  Recv-Q Send-Q Local Address:Port  Peer Address:Port  Process
 LISTEN 0      511          0.0.0.0:8080       0.0.0.0:*    users:(("node",pid=<PID>,fd=21))
 LISTEN 0      256        127.0.0.1:8081       0.0.0.0:*    users:(("python",pid=<PID>,fd=11))
-LISTEN 0      511          0.0.0.0:8460       0.0.0.0:*    users:(("node",pid=<PID>,fd=22))
 
-三条一句话：
-  8080  = aifs 调度代理（node /usr/bin/node .../aifs/dist/cli.js），0.0.0.0 对外
-  8081  = Strata 引擎包装（.venv/bin/python -m serve.server --host 127.0.0.1 --port 8081），仅回环
-  8460  = server-panel 管理面板（node），0.0.0.0 对外
+两条一句话：
+  8080 = aifs 排队代理（node /usr/bin/node …/aifs/dist/cli.js），0.0.0.0 对外
+  8081 = Strata 引擎包装（.venv/bin/python -m serve.server --host 127.0.0.1 --port 8081），仅回环
 
 取证用的监听者命令行（注意 /proc/<pid>/cmdline 是 NUL 分隔，必须先 tr）：
 $ tr '\0' ' ' < /proc/<8080-pid>/cmdline
 /usr/bin/node /srv/llm/aifs/dist/cli.js --config /srv/llm/fairshare-ai/config.json
 $ tr '\0' ' ' < /proc/<8081-pid>/cmdline
 /srv/llm/strata-src/Strata-rdna3/.venv/bin/python -m serve.server --engine strata \
-  --config /srv/llm/strata-rdna3/panel-cfg/orig-full.json --host 127.0.0.1 --port 8081
+  --config /srv/llm/strata-rdna3/qwen4.json --host 127.0.0.1 --port 8081
 
-引擎侧生效的是「生成物」panel-cfg/orig-full.json，不是模板 qwen4.json；本次核验两者逐字段相同
-（面板 apply/restart 时会从「模板 + profiles.full」重新生成它）。组合状态文件：
-$ cat /srv/llm/strata-rdna3/.panel-combo.json
-{"variant":"orig","aux":"none","config":"/srv/llm/strata-rdna3/panel-cfg/orig-full.json","updatedAt":"2026-12-30T05:25:51.799Z"}
+引擎加载的就是这份 qwen4.json 模板；改配置 = 改模板 + 重启引擎。
 
-单元与进程状态：
-$ systemctl is-active fairshare-ai.service server-panel.service
-active
+单元状态：
+$ systemctl is-active fairshare-ai.service
 active
 $ systemctl show fairshare-ai.service -p MainPID -p ActiveEnterTimestamp
 MainPID=<PID>
@@ -33,4 +27,4 @@ ActiveEnterTimestamp=Wed 2026-12-30 15:29:55 CST
 
 从局域网外部验证「8081 确实不公开」：
 $ curl -m 3 http://<LAN_IP>:8081/v1/models      → connection refused（curl exit 7）
-$ curl -m 3 http://<LAN_IP>:8080/v1/models      → 200（用客户端门票 key（配置里的 <API_KEY>））
+$ curl -m 3 http://<LAN_IP>:8080/v1/models      → 200（门票 key 见 configs/proxy-config-in-use.json 的 clientKeys）

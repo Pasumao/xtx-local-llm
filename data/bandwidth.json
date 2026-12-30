@@ -811,7 +811,7 @@
  },
  {
   "kind": "community_same_card",
-  "engine": "非审查版（128K）",
+  "engine": "社区对照 B（128K）",
   "model": null,
   "tier": 131072,
   "decode_tok_s": [

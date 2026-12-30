@@ -14,7 +14,7 @@
 ```
 index.html          站点正文（自包含：图表是预生成的内联 SVG，无 CDN、无 JS 依赖）
 assets/style.css    样式
-configs/            真机逐字抓取后脱敏的在跑配置（9 个文件 + 说明）
+configs/            真机逐字抓取后脱敏的在跑配置（7 个文件 + 说明）
 data/               机器可读实测账本（4 个 JSON）
 README.md           本文件
 ```
@@ -53,13 +53,12 @@ Windows 上请用 `python`（`python3` 可能是商店占位 stub），中文输
 - 跨引擎版本（生产二进制戳 `f37edc6a` ≠ `v2.1.0`）**只并列、不相除**；
 - prefill 与 decode 永远分列，不给合并 tok/s；
 - 每个数字都带输出口径（completion 256 / 512 / 1024）与上下文档位（32K / 64K / 256K / 1M）；
-- 推算值显式写「推算 / 未实测」，被推翻的结论集中放在第七节 E 组与第六节 6.6。
+- 推算值显式写「推算 / 未实测」，被推翻的结论集中放在第八节 E 组与第七节 7.6。
 
 ## 脱敏说明
 
 主机名、Linux 用户名、家目录、内网 IP、PID 均已泛化（`/srv/llm/…`、`<用户>`、
-`<LAN_IP>`、`<PID>`）；密钥位一律占位符（`<API_KEY>` / `<ADMIN_TOKEN>` /
-`<PANEL_PASSWORD>`），示例 key 只用 `sk-xxxxxxxx`。**端口号、进程名、文件名、
+`<LAN_IP>`、`<PID>`）；密钥位一律占位符（`<API_KEY>` / `<ADMIN_TOKEN>`），示例 key 只用 `sk-xxxxxxxx`。**端口号、进程名、文件名、
 参数名、引擎日志原文保持真实**——复现需要它们逐字对上。
 
 ## 许可建议

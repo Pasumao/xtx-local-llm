@@ -8,7 +8,7 @@
       "baseUrl": "http://127.0.0.1:8080/v1",
       "apiKey": "<REDACTED_ENGINE_API_KEY>",
       "displayName": "Strata 本地",
-      "model": "qwen4-35b-a3b-ad-uncensored-iq4_xs"
+      "model": "qwen4-35b-a3b-ud-iq4_xs"
     },
     "<provider-uuid>": {
       "type": "openai-compatible",

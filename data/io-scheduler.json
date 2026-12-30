@@ -919,19 +919,19 @@
    },
    {
     "group": "GD_状态SSE热改持久化兼容与非回环",
-    "name": "8460 兼容 /__proxy/state 字段类型正确且三队列分桶互斥、在飞与排队数准确",
+    "name": "兼容路由 /__proxy/state 字段类型正确且三队列分桶互斥、在飞与排队数准确",
     "ok": true,
     "detail": "qSum=1 inflight=1 C=1"
    },
    {
     "group": "GD_状态SSE热改持久化兼容与非回环",
-    "name": "恢复后面板测试的排队与在飞请求全部正常完成",
+    "name": "恢复后压测的排队与在飞请求全部正常完成",
     "ok": true,
     "detail": "[200,200]"
    },
    {
     "group": "GD_状态SSE热改持久化兼容与非回环",
-    "name": "data/audit.ndjson 落盘且每行含面板需要的 ts/identity/queueMs/status 字段",
+    "name": "data/audit.ndjson 落盘且每行含判读所需的 ts/identity/queueMs/status 字段",
     "ok": true,
     "detail": "lines=2"
    },
@@ -1009,7 +1009,7 @@
   "passed": 14,
   "failed": [
    [
-    "Panel /api/fairshare/state ok/active/online/model/ctx",
+    "/api/fairshare/state ok/active/online/model/ctx",
     "active=None online=True model=qwen4-35b-a3b-ud-iq4_xs maxContext=1048576 proxyErr=None"
    ]
   ],
@@ -1018,9 +1018,9 @@
    "LAN /__status 无 token 401、带 token 200；/healthz 公开；clientKey 错误 401",
    "/v1/models 报 context_window=1048576（default 与 qodercli 两条 provider）",
    "非流式与流式（SSE 8382 字符）均正常；tool 两轮：round1 tool_calls n_tc=1，round2 stop 且答到 21.5°C",
-   "断连后 upstream.online 保持 true；面板能读到新鲜审计记录"
+   "断连后 upstream.online 保持 true；状态接口能读到新鲜审计记录"
   ],
-  "note": "14/15 通过，唯一失败是面板 /api/fairshare/state 的 active 字段读成 None（active=None, online=True, model=qwen4-35b-a3b-ud-iq4_xs, maxContext=1048576），属面板取数字段问题，不影响转发与调度行为",
+  "note": "14/15 通过，唯一失败是状态接口 /api/fairshare/state 的 active 字段读成 None（active=None, online=True, model=qwen4-35b-a3b-ud-iq4_xs, maxContext=1048576），属该接口取数字段问题，不影响转发与调度行为",
   "measured": true
  },
  {
