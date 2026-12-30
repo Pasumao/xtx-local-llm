@@ -5,7 +5,7 @@
 外加一份「照做能跑」的部署清单和五条验收指纹。
 
 - 站点入口：`index.html`（单页 + 锚点导航）
-- 线上地址：发布后把 Pages 链接填在这里 → `https://<用户名>.github.io/<仓库名>/`
+- 线上地址：`https://pasumao.github.io/xtx-local-llm/`
 - 本仓库可直接作为 GitHub Pages 的仓库根发布（Pages 选 *Deploy from a branch* →
   `main` / `root` 即可，无需构建步骤）。
 
