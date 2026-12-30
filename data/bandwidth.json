@@ -1,980 +1,966 @@
 [
- {
-  "kind": "ceiling_anchor",
-  "anchor": "A1_理论带宽",
-  "value_gbs": 960,
-  "band_gbs": null,
-  "basis": "RX 7900 XTX 384-bit GDDR6 @20 Gbps 规格值",
-  "unit": "GB/s",
-  "measured": false,
-  "self_measured": false,
-  "note": "规格书数字，不是带宽实测；作为百分比分母使用（960 GB/s = 100%）"
- },
- {
-  "kind": "ceiling_anchor",
-  "anchor": "A2_顺序读可达",
-  "value_gbs": 638.5,
-  "band_gbs": [
-   637,
-   640
-  ],
-  "basis": "专家缓存上的顺序读速率（引擎文档 AMD_HIP.md:584）",
-  "unit": "GB/s",
-  "measured": true,
-  "self_measured": false,
-  "note": "重要平台差异：作者实测平台是 R9700/gfx1201，**本机 XTX/gfx1100 的顺序读上限未实测**；本机散读只会低于顺序读，故此锚是乐观上界"
- },
- {
-  "kind": "ceiling_anchor",
-  "anchor": "A3_社区同卡实用天花板带",
-  "value_gbs": 610,
-  "band_gbs": [
-   570,
-   650
-  ],
-  "basis": "同卡三个独立引擎的天花板 decode 折算：Caldera struct 336 tok/s、Carnelian fork conv 302 tok/s、lcz 代码题 ~300 tok/s",
-  "unit": "GB/s（隐含，由 tok/s × 1.7–2.0 GB/token 折算）",
-  "measured": false,
-  "self_measured": false,
-  "note": "折算量非实测带宽；三个独立来源落在同一带（理论 60–67%），故用作“GDDR6 散读现实下的实用天花板”；本机 235 tok/s 落在这条带的 70–78%"
- },
- {
-  "kind": "implied_bandwidth",
-  "name": "本机隐含带宽占用",
-  "decode_tok_s": 235,
-  "bytes_per_token_gib": [
-   1.7,
-   2.0
-  ],
-  "implied_gbs": [
-   400,
-   470
-  ],
-  "pct_of_theory": [
-   42,
-   49
-  ],
-  "byte_account": "激活专家 ≈3B × 4.25 bit ÷ 8 ≈ 1.6 GB/token + QSA 选中 int8 KV（top-k 块）≈0.1 GB + 注意力/路由/PLE 杂项 ≈ 合计 1.7–2.0 GB/token",
-  "unit": "GB/s",
-  "measured": false,
-  "self_measured": true,
-  "note": "**推算**：tok/s 是 8080 实测（16K 均值 235.2），GB/token 是字节账建模，二者相除得到的带宽未做计数器验证；要变实测需按第 6 节的未测项补测"
- },
- {
-  "kind": "implied_bandwidth",
-  "name": "关投机时的隐含带宽（同卡对照）",
-  "decode_tok_s": 92,
-  "implied_gbs": [
-   160,
-   180
-  ],
-  "pct_of_theory": [
-   17,
-   19
-  ],
-  "measured": false,
-  "self_measured": false,
-  "note": "Caldera XTX spec OFF 92 tok/s 折算；说明无投机时开销主导更明显（隐含带宽仅理论 17%）"
- },
- {
-  "kind": "gap_split",
-  "segment": "硬件税",
-  "pct": [
-   33,
-   34
-  ],
-  "meaning": "理论 960 GB/s → 社区实用天花板 ~60–67%（GDDR6 散读/刷新等）",
-  "actionable": false,
-  "measured": false,
-  "note": "调研报告结论：改不了，别追；本报告未自测"
- },
- {
-  "kind": "gap_split",
-  "segment": "软件税（未完成项）",
-  "pct": [
-   22,
-   30
-  ],
-  "meaning": "实用天花板 → 本机 235 tok/s（= 社区带的 70–78%），距同卡天花板还差 22–30%",
-  "actionable": true,
-  "measured": false,
-  "status": "未结案：五层份额分配只是推断，本机没有 STRATA_DECODE_TIMING / STRATA_VERIFY_PROFILE 的逐项实测"
- },
- {
-  "kind": "measured_anchor",
-  "name": "生产 8080（v2.0.2 验收）16K",
-  "tier": 16384,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 235.0,
-  "prefill_tok_s": 5628.0,
-  "ttft_s": null,
-  "accept_rate": 0.65,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "验收报告 16K/64K/256K decode 均值 235.2 / 223.0 / 189.0，prefill 5628 / 5336 / 5811，接受率区间 65–83%（此处 accept 记 0.65 为区间下沿）；原始 json 落在服务器 /tmp，本机只有该 .md 汇总（引用时以 .md 为准）"
- },
- {
-  "kind": "measured_anchor",
-  "name": "生产 8080（v2.0.2 验收）64K",
-  "tier": 65536,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 223.0,
-  "prefill_tok_s": 5336.0,
-  "ttft_s": null,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "同上，来自社区同卡对比 .md 的本机实测段"
- },
- {
-  "kind": "measured_anchor",
-  "name": "生产 8080（v2.0.2 验收）256K",
-  "tier": 262144,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 189.0,
-  "prefill_tok_s": 5811.0,
-  "ttft_s": null,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "同上，来自社区同卡对比 .md 的本机实测段"
- },
- {
-  "kind": "measured_anchor",
-  "name": "warm_speed 复测 16K（4 次均值）",
-  "tier": 16384,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 230.7,
-  "prefill_tok_s": 5919.3,
-  "ttft_s": null,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "同机复跑的 decode 锚，与验收 235 相差 ~2%；接受率逐次 74.87/82.82/74.17/81.76 %"
- },
- {
-  "kind": "measured_anchor",
-  "name": "warm_speed 复测 64K",
-  "tier": 65536,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 208.1,
-  "prefill_tok_s": 6246.5,
-  "ttft_s": null,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": null
- },
- {
-  "kind": "measured_anchor",
-  "name": "warm_speed 复测 256K",
-  "tier": 262144,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 193.9,
-  "prefill_tok_s": 5919.7,
-  "ttft_s": null,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": null
- },
- {
-  "kind": "measured_anchor",
-  "name": "clean pair 严格无重叠 solo 16K",
-  "tier": 16384,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 214.8,
-  "prefill_tok_s": 4477.0,
-  "ttft_s": 3.7,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "cache_n=0（冷提示词，无对话缓存命中）；client 侧口径 203.77，与引擎侧 214.8 并列勿混"
- },
- {
-  "kind": "measured_anchor",
-  "name": "clean pair 严格无重叠 solo 64K",
-  "tier": 65536,
-  "output_caliber_tok": 768,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 189.9,
-  "prefill_tok_s": 6044.8,
-  "ttft_s": 10.89,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": null
- },
- {
-  "kind": "measured_anchor",
-  "name": "clean pair 严格无重叠 solo 256K",
-  "tier": 262144,
-  "output_caliber_tok": 1400,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 199.8,
-  "prefill_tok_s": 5976.0,
-  "ttft_s": 44.02,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": null
- },
- {
-  "kind": "measured_anchor",
-  "name": "8095 FINAL_LIVE_48K_arena 16K",
-  "tier": 16384,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 201.5,
-  "prefill_tok_s": 5983.4,
-  "ttft_s": 2.77,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 68.5,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "该臂 all_acceptance_pass=false；测后 rocm-smi 余 68.5 MiB、MemAvailable 12.18 GiB，低于 #2065 的 512 MiB 红线，属于压边界配置"
- },
- {
-  "kind": "measured_anchor",
-  "name": "8095 FINAL_LIVE_48K_arena 64K",
-  "tier": 65536,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 226.9,
-  "prefill_tok_s": 6125.5,
-  "ttft_s": 10.76,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 68.5,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": null
- },
- {
-  "kind": "measured_anchor",
-  "name": "1M 上下文冷跑单流",
-  "tier": 1034021,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 162.5,
-  "prefill_tok_s": 4694.0,
-  "ttft_s": 220.877,
-  "accept_rate": 0.7098,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "prompt 1,034,021 tok，ring 49152 未变、零告警、无低于 512 MiB；decode 只掉到 162.5（16K 的 ~70%），证明长上下文压的是 TTFT 不是解码带宽"
- },
- {
-  "kind": "measured_anchor",
-  "name": "solo_gpu_1m（kv-resident 20480 实验）16K",
-  "tier": 16384,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 201.3,
-  "prefill_tok_s": 4669.4,
-  "ttft_s": null,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 558,
-  "expert_slots": 10227,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "该臂 ring 32832（下限）、专家槽 10227 少 13 个 → 引擎告警 13 专家每 token 从 RAM 计算；并出现 464 MiB < 512 MiB 的红线告警，故数字只作对照不作锚点"
- },
- {
-  "kind": "measured_anchor",
-  "name": "solo_gpu_1m 64K",
-  "tier": 65536,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 184.7,
-  "prefill_tok_s": 5751.5,
-  "ttft_s": null,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 558,
-  "expert_slots": 10227,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "该臂 256K 为 decode 181.2 / prefill 5747.1；同样带 13 专家缺失 + 低于 512 MiB 告警，非生产配置"
- },
- {
-  "kind": "measured_anchor",
-  "name": "arena_maxwin A 臂 16K",
-  "tier": 16384,
-  "output_caliber_tok": 512,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 213.5,
-  "prefill_tok_s": 5935.6,
-  "ttft_s": 2.79,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": null,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "kv-resident 49152 / prefill 32768 / pa_pair 0 / expert-cache 10240 / spec 3"
- },
- {
-  "kind": "measured_anchor",
-  "name": "MTP-DF2 对照 M（生产环 49152）总体",
-  "tier": "混合 fixture",
-  "output_caliber_tok": 512,
-  "engine_line": "v2.0.2 线（8095 实验口）",
-  "decode_tok_s": 229.7,
-  "prefill_tok_s": 467.3,
-  "ttft_s": null,
-  "accept_rate": 0.7578,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "decode_tps_med 是 9 个请求的中位数；prefill 中位数口径同表"
- },
- {
-  "kind": "measured_anchor",
-  "name": "MTP-DF2 对照 D（DF2 spec7/cap7）总体",
-  "tier": "混合 fixture",
-  "output_caliber_tok": 512,
-  "engine_line": "v2.0.2 线（8095 实验口）",
-  "decode_tok_s": 239.9,
-  "prefill_tok_s": null,
-  "ttft_s": null,
-  "accept_rate": 0.6453,
-  "reps": null,
-  "vram_free_mib": 938,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "free 938 MiB 来自更小的专家环腾出的显存；跨臂只并列不相除"
- },
- {
-  "kind": "measured_anchor",
-  "name": "MTP-DF2 对照 D3（DF2 spec3/cap3）总体",
-  "tier": "混合 fixture",
-  "output_caliber_tok": 512,
-  "engine_line": "v2.0.2 线（8095 实验口）",
-  "decode_tok_s": 217.7,
-  "prefill_tok_s": null,
-  "ttft_s": null,
-  "accept_rate": 0.7592,
-  "reps": null,
-  "vram_free_mib": 958,
-  "expert_slots": null,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": null
- },
- {
-  "kind": "measured_anchor",
-  "name": "并发总账 S 臂（256 tok 短口径）2K 单流",
-  "tier": 2048,
-  "output_caliber_tok": 256,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 300.0,
-  "prefill_tok_s": 4171.7,
-  "ttft_s": 0.505,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "短提示词 + 256 tok 输出时 decode 到 300/292.5（两次），是 16K/512 口径 235 的另一口径，**不得与 235 混为同一个 tok/s**"
- },
- {
-  "kind": "measured_anchor",
-  "name": "并发总账 S 臂（256 tok 短口径）16K 单流",
-  "tier": 16384,
-  "output_caliber_tok": 256,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 292.5,
-  "prefill_tok_s": 5980.5,
-  "ttft_s": 2.712,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "两次 292.5 / 293.5；同 tier 的 512 tok 口径是 235（验收）与 230.7（warm_speed 复测）—— 差 ~25% 全部来自输出长度口径，不是性能变化"
- },
- {
-  "kind": "measured_anchor",
-  "name": "并发总账 S 臂（256 tok 短口径）64K 单流",
-  "tier": 65536,
-  "output_caliber_tok": 256,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 233.8,
-  "prefill_tok_s": 6236.6,
-  "ttft_s": 10.51,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "两次 233.8 / 244.6；512 tok 口径同档实测 208.1（warm_speed）"
- },
- {
-  "kind": "measured_anchor",
-  "name": "并发总账 S 臂（256 tok 短口径）256K 单流",
-  "tier": 262144,
-  "output_caliber_tok": 256,
-  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
-  "decode_tok_s": 245.8,
-  "prefill_tok_s": 5880.5,
-  "ttft_s": 44.625,
-  "accept_rate": null,
-  "reps": null,
-  "vram_free_mib": 698,
-  "expert_slots": 10240,
-  "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
-  "measured": true,
-  "self_measured": true,
-  "note": "decode 在 256K 仍有 245.8（256 tok 口径），压的是 TTFT 44.6 s 而不是解码带宽；512 tok 口径同档实测 189–193.9"
- },
- {
-  "kind": "measured_decode_range",
-  "label": "本机单流 decode 实测区间（分口径）",
-  "bands": [
-   {
-    "caliber": "512 tok 输出 / 16K–256K 提示词（生产口径）",
-    "decode_tok_s": [
-     181,
-     235
+  {
+    "kind": "ceiling_anchor",
+    "anchor": "A1_理论带宽",
+    "value_gbs": 960,
+    "band_gbs": null,
+    "basis": "RX 7900 XTX 384-bit GDDR6 @20 Gbps 规格值",
+    "unit": "GB/s",
+    "measured": false,
+    "self_measured": false,
+    "note": "规格书数字，不是带宽实测；作为百分比分母使用（960 GB/s = 100%）"
+  },
+  {
+    "kind": "ceiling_anchor",
+    "anchor": "A2_顺序读可达",
+    "value_gbs": 638.5,
+    "band_gbs": [
+      637,
+      640
     ],
-    "note": "上沿 235 = 8080 验收 16K 均值；下沿 181.2 = kv-resident 20480 实验臂 256K（带 13 专家缺失告警，非生产）"
-   },
-   {
-    "caliber": "256 tok 输出 / 2K–256K 提示词（并发总账口径）",
-    "decode_tok_s": [
-     233.8,
-     300.0
+    "basis": "专家缓存上的顺序读速率（引擎文档 AMD_HIP.md:584）",
+    "unit": "GB/s",
+    "measured": true,
+    "self_measured": false,
+    "note": "重要平台差异：作者实测平台是 R9700/gfx1201，**本机 XTX/gfx1100 的顺序读上限未实测**；本机散读只会低于顺序读，故此锚是乐观上界"
+  },
+  {
+    "kind": "ceiling_anchor",
+    "anchor": "A3_社区同卡实用天花板带",
+    "value_gbs": 610,
+    "band_gbs": [
+      570,
+      650
     ],
-    "note": "输出短 → 每请求末尾的 KV/快照摊薄少，数字系统性高于 512 口径，跨口径不可比"
-   },
-   {
-    "caliber": "1,034,021 tok 提示词 / 512 tok 输出（1M 冷跑）",
-    "decode_tok_s": [
-     162.5,
-     162.5
+    "basis": "同卡三个独立引擎的天花板 decode 折算：Caldera struct 336 tok/s、Carnelian fork conv 302 tok/s、lcz 代码题 ~300 tok/s",
+    "unit": "GB/s（隐含，由 tok/s × 1.7–2.0 GB/token 折算）",
+    "measured": false,
+    "self_measured": false,
+    "note": "折算量非实测带宽；三个独立来源落在同一带（理论 60–67%），故用作“GDDR6 散读现实下的实用天花板”；本机 235 tok/s 落在这条带的 70–78%"
+  },
+  {
+    "kind": "implied_bandwidth",
+    "name": "本机隐含带宽占用",
+    "decode_tok_s": 235,
+    "bytes_per_token_gib": [
+      1.7,
+      2.0
     ],
-    "note": "TTFT 220.9 s，decode 仍保住 162.5（16K 的 ~70%）"
-   },
-   {
-    "caliber": "MTP-DF2 对照 9 请求中位数（生产环 49152）",
-    "decode_tok_s": [
-     217.7,
-     239.9
+    "implied_gbs": [
+      400,
+      470
     ],
-    "note": "MTP 229.7 / DF2 spec7 239.9 / DF2 spec3 217.7，见 spec-decoding.json"
-   }
-  ],
-  "prefill_separate_band_tok_s": [
-   4477,
-   6246
-  ],
-  "note": "prefill 与 decode 始终分列，本记录不给合并 tok/s",
-  "measured": true,
-  "self_measured": true
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L1",
-  "name": "单内核启动成本（作者源码注释实测）",
-  "value": 0.028,
-  "unit": "ms/kernel（≈28 µs）",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "include/strata/core/session.hpp",
-  "note": "同家族 48 层 Qwen4；连只算 48 个元素的 gdn_gate 也要 28 µs —— 驱动空流启动成本"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L1",
-  "name": "block 图回放 vs 直接启动",
-  "value": [
-   1.585,
-   2.393
-  ],
-  "unit": "ms（43 节点图）→ 1.51x 纯启动开销",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "include/strata/core/session.hpp",
-  "note": "作者实测，非本机复现；说明这一层是启动绑而非带宽绑"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L1",
-  "name": "--no-pool 主机循环份额",
-  "value": [
-   38.73,
-   26.32
-  ],
-  "unit": "ms/token（实测 vs 纯 GPU 地板）→ ~12.4 ms/token 在循环里",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "作者实测（同家族）",
-  "note": "每层约 0.258 ms 的主机侧开销，零专家工作；ms_host 观察窗口内 GPU 完全空闲"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L1",
-  "name": "gdn_layer 每层启动次数",
-  "value": [
-   19,
-   45
-  ],
-  "unit": "次/层、次/block",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "include/strata/core/session.hpp",
-  "note": "每层 ~19 次启动、一个 block ~45 次"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L1",
-  "name": "native IQ 包不做逐层图捕获（#610）",
-  "value": "结构性缺失",
-  "unit": "issue 记录",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "引擎 issue #610",
-  "note": "本机用的正是 native UD-IQ4_XS 包，因此拿不到逐层 CUDA/HIP graph 收益"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L2",
-  "name": "A770 GEMV 有效带宽（M=1 → M=6）",
-  "value": [
-   73,
-   51
-  ],
-  "unit": "GB/s（180.4 → 259.8 µs）",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "docs/A770_SPEED_SPEC.md:663",
-  "note": "A770 平台实测，非本机 XTX；结论是 M 极小时卡在延迟/占用率而不是带宽"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L2",
-  "name": "稠密 GEMV 占 token 时间份额",
-  "value": 0.16,
-  "unit": "占比 ~16%",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "src/core/layer.cpp:135",
-  "note": "threads-per-row 32→64 单测 248.5 GB/s，总速不动 —— 小内核再优化也搬不动总账"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L3",
-  "name": "每 token 每层专家 blob 散读",
-  "value": [
-   1.6,
-   16.25
-  ],
-  "unit": "MiB/专家（从 16.25 GiB arena 间接寻址）",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "本机配置 + session.hpp",
-  "note": "router→gather→multiply→combine 是严格串行残差链，CPU 池无法藏在它后面"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L4",
-  "name": "本机 MTP3 周期结构",
-  "value": [
-   3,
-   1
-  ],
-  "unit": "3 草稿步 + 1 个 4 位置验证步 → ~3.0–3.5 tok/周期",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "本机 --spec 3 + 接受率 65–83%",
-  "note": "草稿步读权重但不直接产 token：接受率越低，每字节读出的 token 越少"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L4",
-  "name": "同引擎同带宽、只换 fixture 的落差",
-  "value": [
-   158,
-   336
-  ],
-  "unit": "tok/s（conv 65.6% vs struct 93.6% 接受率）→ 2.1x",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "Caldera 同卡三本账",
-  "note": "证明 L4 杠杆比再优化带宽更大；社区数字，本机未复核"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L5",
-  "name": "每 token 固定小内核清单",
-  "value": "QSA top-k + kv_gather_q8_step / router softmax+稳定 argsort / norms / sampling / LM head / PLE ngram_rows",
-  "unit": "内核清单",
-  "measured": true,
-  "self_measured": false,
-  "source_ref": "src/core/layer.cpp:2310-2317, :430, :2633; src/program/generate.cpp:9624",
-  "note": "单项都小，每 token 几十次 × 固定开销，累加是百分点级税"
- },
- {
-  "kind": "launch_bound_evidence",
-  "layer": "L5",
-  "name": "PLE mmap 冷页逐出 → page fault",
-  "value": "偶发延迟尖峰",
-  "unit": "现象级观察",
-  "measured": false,
-  "self_measured": false,
-  "source_ref": "--ple-io mmap + 24576 MiB 快照池",
-  "note": "机制推断：内存压力（快照池停满）时表页被逐出，每 token 查表触发 page fault 从 GGUF 读回；这是为 24 GiB 快照池主动接受的取舍，不是 bug，未做逐项实测"
- },
- {
-  "kind": "layer_tax_share",
-  "layers": [
-   "L1 启动 + 主机循环 + 驱动提交"
-  ],
-  "inferred_share_pct": [
-   15,
-   25
-  ],
-  "evidence_strength": "强",
-  "basis": "作者 1.51x、12.4 ms/token 实测（同模型家族）",
-  "measured": false,
-  "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
- },
- {
-  "kind": "layer_tax_share",
-  "layers": [
-   "L2 小形状 GEMV",
-   "L3 MoE 散读 gather"
-  ],
-  "inferred_share_pct": [
-   15,
-   25
-  ],
-  "evidence_strength": "中",
-  "basis": "A770 GEMV 形状税实测 + R9700 顺序读天花板实测",
-  "measured": false,
-  "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
- },
- {
-  "kind": "layer_tax_share",
-  "layers": [
-   "L4 投机草稿结构"
-  ],
-  "inferred_share_pct": [
-   10,
-   20
-  ],
-  "evidence_strength": "中",
-  "basis": "conv→struct 2.1x 对照",
-  "measured": false,
-  "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
- },
- {
-  "kind": "layer_tax_share",
-  "layers": [
-   "L5 固定小内核 + PLE"
-  ],
-  "inferred_share_pct": [
-   5,
-   15
-  ],
-  "evidence_strength": "弱-中",
-  "basis": "源码结构 + 尖峰观察",
-  "measured": false,
-  "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
- },
- {
-  "kind": "community_same_card",
-  "engine": "Carnelian 分叉",
-  "model": "同卡同模型",
-  "tier": null,
-  "decode_tok_s": 302,
-  "prefill_tok_s": [
-   5700,
-   6200
-  ],
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "Caldera struct 口径",
-  "model": "同卡",
-  "tier": null,
-  "decode_tok_s": 336,
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "Caldera conv 口径",
-  "model": "同卡",
-  "tier": null,
-  "decode_tok_s": 158,
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "Caldera spec OFF",
-  "model": "同卡",
-  "tier": null,
-  "decode_tok_s": 92,
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "DSH 方案",
-  "model": "同卡",
-  "tier": null,
-  "decode_tok_s": 150,
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "社区对照 B（128K）",
-  "model": null,
-  "tier": 131072,
-  "decode_tok_s": [
-   68,
-   75
-  ],
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "12BK 调优潮（代码题）",
-  "model": null,
-  "tier": null,
-  "decode_tok_s": 300,
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "12BK 调优潮（1M 长上下文 decode）",
-  "model": null,
-  "tier": 1048576,
-  "decode_tok_s": 103,
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "llama.cpp 27B 档",
-  "model": "27B 稠密",
-  "tier": null,
-  "decode_tok_s": [
-   20,
-   35
-  ],
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "Vulkan 7B 档",
-  "model": "7B",
-  "tier": 512,
-  "decode_tok_s": null,
-  "prefill_tok_s": 3200,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "Strata v0.2.2 12K",
-  "model": null,
-  "tier": 12288,
-  "decode_tok_s": [
-   50.0,
-   57.6
-  ],
-  "prefill_tok_s": [
-   819,
-   858
-  ],
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "Avalon vs Strata（同一小模型对照）",
-  "model": "小模型",
-  "tier": null,
-  "decode_tok_s": 92.5,
-  "prefill_tok_s": null,
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "community_same_card",
-  "engine": "官方 Strata vs 本机 fork prefill",
-  "model": "同包三阶段",
-  "tier": null,
-  "decode_tok_s": null,
-  "prefill_tok_s": [
-   754,
-   1206,
-   2440
-  ],
-  "measured": true,
-  "self_measured": false,
-  "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
- },
- {
-  "kind": "voided_or_not_applicable",
-  "item": "CPU 专家池 miss 路径带宽（DRAM 42.55 GB/s + PCIe 28.9 GB/s）",
-  "verdict": "不适用于本机",
-  "reason": "作者实测的另一条路径；本机全 10240 专家驻显存、专家缓存命中率 100%（引擎日志 198949/199040），零 miss"
- },
- {
-  "kind": "voided_or_not_applicable",
-  "item": "『本机隐含 637–640 GB/s 已到顺序读天花板』",
-  "verdict": "作废（口径误用）",
-  "reason": "637–640 GB/s 是 R9700/gfx1201 平台的顺序读实测，本机 XTX 未测；且本机是散读，拿顺序读上界宣称“已到达天花板”不成立"
- },
- {
-  "kind": "voided_or_not_applicable",
-  "item": "『bs=1 解码是带宽绑，所以带宽没跑满是 kernel 写得差』",
-  "verdict": "作废（两句话并存）",
-  "reason": "vLLM 官方博客同时承认“理想 bs=1 是带宽绑”与“小层 eager 时启动开销主导、GPU 空转”；本机属后者为主 —— 图与融合把现实拉回理想，不是单纯 kernel 带宽问题"
- },
- {
-  "kind": "untested",
-  "items": [
-   "XTX 自己的顺序读上限（作者 637–640 是 R9700 平台）",
-   "本机缺口分配的逐项实测（STRATA_DECODE_TIMING=1 与 STRATA_VERIFY_PROFILE=1 未跑，后者会拖慢解码，只作对比不作测速）",
-   "GPU_MAX_HW_QUEUES=16 对本机 decode 的 micro 影响（作者注 gfx1200/1201 上“5 队列比 16 队列省 2–3.6%”，未在本机验证）",
-   "--spec 4 / --spec-min-p 组合在本机的 A/B（只有 MTP vs DF2 的 spec3/5/7 对照）",
-   "换结构化 fixture 后本机的接受率上限（杠杆最大、不动带宽，未测）"
-  ],
-  "note": "站点必须标明这些是未实测项，不得写成已验证结论"
- },
- {
-  "kind": "lever_ranking",
-  "levers": [
-   {
-    "rank": 1,
-    "lever": "换结构化 fixture / 提接受率",
-    "why": "Caldera conv→struct 2.1x，不动带宽",
-    "measured_on_this_box": false
-   },
-   {
-    "rank": 2,
-    "lever": "投机窗口 A/B（--spec 4、--spec-min-p）",
-    "why": "每周期多押一点，接受率撑住就净赚",
-    "measured_on_this_box": false
-   },
-   {
-    "rank": 3,
-    "lever": "内核谱系 / 融合（megakernel 路线）",
-    "why": "结构性最大杠杆；Radiance 历史实测 2–2.8x（已暂停）",
-    "measured_on_this_box": false
-   },
-   {
-    "rank": 4,
-    "lever": "batch 换聚合",
-    "why": "单流掉、聚合涨 1.7–2.3x，对单流“脑子”场景是负优化 —— 不建议",
-    "measured_on_this_box": true
-   },
-   {
-    "rank": 5,
-    "lever": "硬件税（960 → 60–67%）",
-    "why": "改不了，别追",
-    "measured_on_this_box": false
-   }
-  ]
- }
+    "pct_of_theory": [
+      42,
+      49
+    ],
+    "byte_account": "激活专家 ≈3B × 4.25 bit ÷ 8 ≈ 1.6 GB/token + QSA 选中 int8 KV（top-k 块）≈0.1 GB + 注意力/路由/PLE 杂项 ≈ 合计 1.7–2.0 GB/token",
+    "unit": "GB/s",
+    "measured": false,
+    "self_measured": true,
+    "note": "**推算**：tok/s 是 8080 实测（16K 均值 235.2），GB/token 是字节账建模，二者相除得到的带宽未做计数器验证；要变实测需按第 6 节的未测项补测"
+  },
+  {
+    "kind": "implied_bandwidth",
+    "name": "关投机时的隐含带宽（同卡对照）",
+    "decode_tok_s": 92,
+    "implied_gbs": [
+      160,
+      180
+    ],
+    "pct_of_theory": [
+      17,
+      19
+    ],
+    "measured": false,
+    "self_measured": false,
+    "note": "Caldera XTX spec OFF 92 tok/s 折算；说明无投机时开销主导更明显（隐含带宽仅理论 17%）"
+  },
+  {
+    "kind": "gap_split",
+    "segment": "硬件税",
+    "pct": [
+      33,
+      34
+    ],
+    "meaning": "理论 960 GB/s → 社区实用天花板 ~60–67%（GDDR6 散读/刷新等）",
+    "actionable": false,
+    "measured": false,
+    "note": "调研报告结论：改不了，别追；本报告未自测"
+  },
+  {
+    "kind": "gap_split",
+    "segment": "软件税（未完成项）",
+    "pct": [
+      22,
+      30
+    ],
+    "meaning": "实用天花板 → 本机 235 tok/s（= 社区带的 70–78%），距同卡天花板还差 22–30%",
+    "actionable": true,
+    "measured": false,
+    "status": "未结案：五层份额分配只是推断，本机没有 STRATA_DECODE_TIMING / STRATA_VERIFY_PROFILE 的逐项实测"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "生产 8080（v2.0.2 验收）16K",
+    "tier": 16384,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 235.0,
+    "prefill_tok_s": 5628.0,
+    "ttft_s": null,
+    "accept_rate": 0.65,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "验收报告 16K/64K/256K decode 均值 235.2 / 223.0 / 189.0，prefill 5628 / 5336 / 5811，接受率区间 65–83%（此处 accept 记 0.65 为区间下沿）；原始 json 落在服务器 /tmp，本机只有该 .md 汇总（引用时以 .md 为准）"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "生产 8080（v2.0.2 验收）64K",
+    "tier": 65536,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 223.0,
+    "prefill_tok_s": 5336.0,
+    "ttft_s": null,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "同上，来自社区同卡对比 .md 的本机实测段"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "生产 8080（v2.0.2 验收）256K",
+    "tier": 262144,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 189.0,
+    "prefill_tok_s": 5811.0,
+    "ttft_s": null,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "同上，来自社区同卡对比 .md 的本机实测段"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "warm_speed 复测 16K（4 次均值）",
+    "tier": 16384,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 230.7,
+    "prefill_tok_s": 5919.3,
+    "ttft_s": null,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "同机复跑的 decode 锚，与验收 235 相差 ~2%；接受率逐次 74.87/82.82/74.17/81.76 %"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "warm_speed 复测 64K",
+    "tier": 65536,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 208.1,
+    "prefill_tok_s": 6246.5,
+    "ttft_s": null,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": null
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "warm_speed 复测 256K",
+    "tier": 262144,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 193.9,
+    "prefill_tok_s": 5919.7,
+    "ttft_s": null,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": null
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "clean pair 严格无重叠 solo 16K",
+    "tier": 16384,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 214.8,
+    "prefill_tok_s": 4477.0,
+    "ttft_s": 3.7,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "cache_n=0（冷提示词，无对话缓存命中）；client 侧口径 203.77，与引擎侧 214.8 并列勿混"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "clean pair 严格无重叠 solo 64K",
+    "tier": 65536,
+    "output_caliber_tok": 768,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 189.9,
+    "prefill_tok_s": 6044.8,
+    "ttft_s": 10.89,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": null
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "clean pair 严格无重叠 solo 256K",
+    "tier": 262144,
+    "output_caliber_tok": 1400,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 199.8,
+    "prefill_tok_s": 5976.0,
+    "ttft_s": 44.02,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": null
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "8095 FINAL_LIVE_48K_arena 16K",
+    "tier": 16384,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 201.5,
+    "prefill_tok_s": 5983.4,
+    "ttft_s": 2.77,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 68.5,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "该臂 all_acceptance_pass=false；测后 rocm-smi 余 68.5 MiB、MemAvailable 12.18 GiB，低于 #2065 的 512 MiB 红线，属于压边界配置"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "8095 FINAL_LIVE_48K_arena 64K",
+    "tier": 65536,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 226.9,
+    "prefill_tok_s": 6125.5,
+    "ttft_s": 10.76,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 68.5,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": null
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "1M 上下文冷跑单流",
+    "tier": 1034021,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 162.5,
+    "prefill_tok_s": 4694.0,
+    "ttft_s": 220.877,
+    "accept_rate": 0.7098,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "prompt 1,034,021 tok，ring 49152 未变、零告警、无低于 512 MiB；decode 只掉到 162.5（16K 的 ~70%），证明长上下文压的是 TTFT 不是解码带宽"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "solo_gpu_1m（kv-resident 20480 实验）16K",
+    "tier": 16384,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 201.3,
+    "prefill_tok_s": 4669.4,
+    "ttft_s": null,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 558,
+    "expert_slots": 10227,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "该臂 ring 32832（下限）、专家槽 10227 少 13 个 → 引擎告警 13 专家每 token 从 RAM 计算；并出现 464 MiB < 512 MiB 的红线告警，故数字只作对照不作锚点"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "solo_gpu_1m 64K",
+    "tier": 65536,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 184.7,
+    "prefill_tok_s": 5751.5,
+    "ttft_s": null,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 558,
+    "expert_slots": 10227,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "该臂 256K 为 decode 181.2 / prefill 5747.1；同样带 13 专家缺失 + 低于 512 MiB 告警，非生产配置"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "arena_maxwin A 臂 16K",
+    "tier": 16384,
+    "output_caliber_tok": 512,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 213.5,
+    "prefill_tok_s": 5935.6,
+    "ttft_s": 2.79,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": null,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "kv-resident 49152 / prefill 32768 / pa_pair 0 / expert-cache 10240 / spec 3"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "MTP-DF2 对照 M（生产环 49152）总体",
+    "tier": "混合 fixture",
+    "output_caliber_tok": 512,
+    "engine_line": "v2.0.2 线（8095 实验口）",
+    "decode_tok_s": 229.7,
+    "prefill_tok_s": 467.3,
+    "ttft_s": null,
+    "accept_rate": 0.7578,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "decode_tps_med 是 9 个请求的中位数；prefill 中位数口径同表"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "MTP-DF2 对照 D（DF2 spec7/cap7）总体",
+    "tier": "混合 fixture",
+    "output_caliber_tok": 512,
+    "engine_line": "v2.0.2 线（8095 实验口）",
+    "decode_tok_s": 239.9,
+    "prefill_tok_s": null,
+    "ttft_s": null,
+    "accept_rate": 0.6453,
+    "reps": null,
+    "vram_free_mib": 938,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "free 938 MiB 来自更小的专家环腾出的显存；跨臂只并列不相除"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "MTP-DF2 对照 D3（DF2 spec3/cap3）总体",
+    "tier": "混合 fixture",
+    "output_caliber_tok": 512,
+    "engine_line": "v2.0.2 线（8095 实验口）",
+    "decode_tok_s": 217.7,
+    "prefill_tok_s": null,
+    "ttft_s": null,
+    "accept_rate": 0.7592,
+    "reps": null,
+    "vram_free_mib": 958,
+    "expert_slots": null,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": null
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "并发总账 S 臂（256 tok 短口径）2K 单流",
+    "tier": 2048,
+    "output_caliber_tok": 256,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 300.0,
+    "prefill_tok_s": 4171.7,
+    "ttft_s": 0.505,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "短提示词 + 256 tok 输出时 decode 到 300/292.5（两次），是 16K/512 口径 235 的另一口径，**不得与 235 混为同一个 tok/s**"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "并发总账 S 臂（256 tok 短口径）16K 单流",
+    "tier": 16384,
+    "output_caliber_tok": 256,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 292.5,
+    "prefill_tok_s": 5980.5,
+    "ttft_s": 2.712,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "两次 292.5 / 293.5；同 tier 的 512 tok 口径是 235（验收）与 230.7（warm_speed 复测）—— 差 ~25% 全部来自输出长度口径，不是性能变化"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "并发总账 S 臂（256 tok 短口径）64K 单流",
+    "tier": 65536,
+    "output_caliber_tok": 256,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 233.8,
+    "prefill_tok_s": 6236.6,
+    "ttft_s": 10.51,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "两次 233.8 / 244.6；512 tok 口径同档实测 208.1（warm_speed）"
+  },
+  {
+    "kind": "measured_anchor",
+    "name": "并发总账 S 臂（256 tok 短口径）256K 单流",
+    "tier": 262144,
+    "output_caliber_tok": 256,
+    "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a）",
+    "decode_tok_s": 245.8,
+    "prefill_tok_s": 5880.5,
+    "ttft_s": 44.625,
+    "accept_rate": null,
+    "reps": null,
+    "vram_free_mib": 698,
+    "expert_slots": 10240,
+    "unit_note": "decode 与 prefill 分别计数，绝不合并成一个 tok/s",
+    "measured": true,
+    "self_measured": true,
+    "note": "decode 在 256K 仍有 245.8（256 tok 口径），压的是 TTFT 44.6 s 而不是解码带宽；512 tok 口径同档实测 189–193.9"
+  },
+  {
+    "kind": "measured_decode_range",
+    "label": "本机单流 decode 实测区间（分口径）",
+    "bands": [
+      {
+        "caliber": "512 tok 输出 / 16K–256K 提示词（生产口径）",
+        "decode_tok_s": [
+          181,
+          235
+        ],
+        "note": "上沿 235 = 8080 验收 16K 均值；下沿 181.2 = kv-resident 20480 实验臂 256K（带 13 专家缺失告警，非生产）"
+      },
+      {
+        "caliber": "256 tok 输出 / 2K–256K 提示词（并发总账口径）",
+        "decode_tok_s": [
+          233.8,
+          300.0
+        ],
+        "note": "输出短 → 每请求末尾的 KV/快照摊薄少，数字系统性高于 512 口径，跨口径不可比"
+      },
+      {
+        "caliber": "1,034,021 tok 提示词 / 512 tok 输出（1M 冷跑）",
+        "decode_tok_s": [
+          162.5,
+          162.5
+        ],
+        "note": "TTFT 220.9 s，decode 仍保住 162.5（16K 的 ~70%）"
+      },
+      {
+        "caliber": "MTP-DF2 对照 9 请求中位数（生产环 49152）",
+        "decode_tok_s": [
+          217.7,
+          239.9
+        ],
+        "note": "MTP 229.7 / DF2 spec7 239.9 / DF2 spec3 217.7，见 spec-decoding.json"
+      }
+    ],
+    "prefill_separate_band_tok_s": [
+      4477,
+      6246
+    ],
+    "note": "prefill 与 decode 始终分列，本记录不给合并 tok/s",
+    "measured": true,
+    "self_measured": true
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L1",
+    "name": "单内核启动成本（作者源码注释实测）",
+    "value": 0.028,
+    "unit": "ms/kernel（≈28 µs）",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "include/strata/core/session.hpp",
+    "note": "同家族 48 层 Qwen4；连只算 48 个元素的 gdn_gate 也要 28 µs —— 驱动空流启动成本"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L1",
+    "name": "block 图回放 vs 直接启动",
+    "value": [
+      1.585,
+      2.393
+    ],
+    "unit": "ms（43 节点图）→ 1.51x 纯启动开销",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "include/strata/core/session.hpp",
+    "note": "作者实测，非本机复现；说明这一层是启动绑而非带宽绑"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L1",
+    "name": "--no-pool 主机循环份额",
+    "value": [
+      38.73,
+      26.32
+    ],
+    "unit": "ms/token（实测 vs 纯 GPU 地板）→ ~12.4 ms/token 在循环里",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "作者实测（同家族）",
+    "note": "每层约 0.258 ms 的主机侧开销，零专家工作；ms_host 观察窗口内 GPU 完全空闲"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L1",
+    "name": "gdn_layer 每层启动次数",
+    "value": [
+      19,
+      45
+    ],
+    "unit": "次/层、次/block",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "include/strata/core/session.hpp",
+    "note": "每层 ~19 次启动、一个 block ~45 次"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L1",
+    "name": "native IQ 包不做逐层图捕获（#610）",
+    "value": "结构性缺失",
+    "unit": "issue 记录",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "引擎 issue #610",
+    "note": "本机用的正是 native UD-IQ4_XS 包，因此拿不到逐层 CUDA/HIP graph 收益"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L2",
+    "name": "A770 GEMV 有效带宽（M=1 → M=6）",
+    "value": [
+      73,
+      51
+    ],
+    "unit": "GB/s（180.4 → 259.8 µs）",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "docs/A770_SPEED_SPEC.md:663",
+    "note": "A770 平台实测，非本机 XTX；结论是 M 极小时卡在延迟/占用率而不是带宽"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L2",
+    "name": "稠密 GEMV 占 token 时间份额",
+    "value": 0.16,
+    "unit": "占比 ~16%",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "src/core/layer.cpp:135",
+    "note": "threads-per-row 32→64 单测 248.5 GB/s，总速不动 —— 小内核再优化也搬不动总账"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L3",
+    "name": "每 token 每层专家 blob 散读",
+    "value": [
+      1.6,
+      16.25
+    ],
+    "unit": "MiB/专家（从 16.25 GiB arena 间接寻址）",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "本机配置 + session.hpp",
+    "note": "router→gather→multiply→combine 是严格串行残差链，CPU 池无法藏在它后面"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L4",
+    "name": "本机 MTP3 周期结构",
+    "value": [
+      3,
+      1
+    ],
+    "unit": "3 草稿步 + 1 个 4 位置验证步 → ~3.0–3.5 tok/周期",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "本机 --spec 3 + 接受率 65–83%",
+    "note": "草稿步读权重但不直接产 token：接受率越低，每字节读出的 token 越少"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L4",
+    "name": "同引擎同带宽、只换 fixture 的落差",
+    "value": [
+      158,
+      336
+    ],
+    "unit": "tok/s（conv 65.6% vs struct 93.6% 接受率）→ 2.1x",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "Caldera 同卡三本账",
+    "note": "证明 L4 杠杆比再优化带宽更大；社区数字，本机未复核"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L5",
+    "name": "每 token 固定小内核清单",
+    "value": "QSA top-k + kv_gather_q8_step / router softmax+稳定 argsort / norms / sampling / LM head / PLE ngram_rows",
+    "unit": "内核清单",
+    "measured": true,
+    "self_measured": false,
+    "source_ref": "src/core/layer.cpp:2310-2317, :430, :2633; src/program/generate.cpp:9624",
+    "note": "单项都小，每 token 几十次 × 固定开销，累加是百分点级税"
+  },
+  {
+    "kind": "launch_bound_evidence",
+    "layer": "L5",
+    "name": "PLE mmap 冷页逐出 → page fault",
+    "value": "偶发延迟尖峰",
+    "unit": "现象级观察",
+    "measured": false,
+    "self_measured": false,
+    "source_ref": "--ple-io mmap + 24576 MiB 快照池",
+    "note": "机制推断：内存压力（快照池停满）时表页被逐出，每 token 查表触发 page fault 从 GGUF 读回；这是为 24 GiB 快照池主动接受的取舍，不是 bug，未做逐项实测"
+  },
+  {
+    "kind": "layer_tax_share",
+    "layers": [
+      "L1 启动 + 主机循环 + 驱动提交"
+    ],
+    "inferred_share_pct": [
+      15,
+      25
+    ],
+    "evidence_strength": "强",
+    "basis": "作者 1.51x、12.4 ms/token 实测（同模型家族）",
+    "measured": false,
+    "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
+  },
+  {
+    "kind": "layer_tax_share",
+    "layers": [
+      "L2 小形状 GEMV",
+      "L3 MoE 散读 gather"
+    ],
+    "inferred_share_pct": [
+      15,
+      25
+    ],
+    "evidence_strength": "中",
+    "basis": "A770 GEMV 形状税实测 + R9700 顺序读天花板实测",
+    "measured": false,
+    "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
+  },
+  {
+    "kind": "layer_tax_share",
+    "layers": [
+      "L4 投机草稿结构"
+    ],
+    "inferred_share_pct": [
+      10,
+      20
+    ],
+    "evidence_strength": "中",
+    "basis": "conv→struct 2.1x 对照",
+    "measured": false,
+    "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
+  },
+  {
+    "kind": "layer_tax_share",
+    "layers": [
+      "L5 固定小内核 + PLE"
+    ],
+    "inferred_share_pct": [
+      5,
+      15
+    ],
+    "evidence_strength": "弱-中",
+    "basis": "源码结构 + 尖峰观察",
+    "measured": false,
+    "note": "**推断量级，非逐项实测**：把 450 级实用天花板与本机 235 的缺口分账用的粗分"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "Carnelian 分叉",
+    "model": "同卡同模型",
+    "tier": null,
+    "decode_tok_s": 302,
+    "prefill_tok_s": [
+      5700,
+      6200
+    ],
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "Caldera struct 口径",
+    "model": "同卡",
+    "tier": null,
+    "decode_tok_s": 336,
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "Caldera conv 口径",
+    "model": "同卡",
+    "tier": null,
+    "decode_tok_s": 158,
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "Caldera spec OFF",
+    "model": "同卡",
+    "tier": null,
+    "decode_tok_s": 92,
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "DSH 方案",
+    "model": "同卡",
+    "tier": null,
+    "decode_tok_s": 150,
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "12BK 调优潮（代码题）",
+    "model": null,
+    "tier": null,
+    "decode_tok_s": 300,
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "12BK 调优潮（1M 长上下文 decode）",
+    "model": null,
+    "tier": 1048576,
+    "decode_tok_s": 103,
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "llama.cpp 27B 档",
+    "model": "27B 稠密",
+    "tier": null,
+    "decode_tok_s": [
+      20,
+      35
+    ],
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "Vulkan 7B 档",
+    "model": "7B",
+    "tier": 512,
+    "decode_tok_s": null,
+    "prefill_tok_s": 3200,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "Strata v0.2.2 12K",
+    "model": null,
+    "tier": 12288,
+    "decode_tok_s": [
+      50.0,
+      57.6
+    ],
+    "prefill_tok_s": [
+      819,
+      858
+    ],
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "Avalon vs Strata（同一小模型对照）",
+    "model": "小模型",
+    "tier": null,
+    "decode_tok_s": 92.5,
+    "prefill_tok_s": null,
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "community_same_card",
+    "engine": "官方 Strata vs 本机 fork prefill",
+    "model": "同包三阶段",
+    "tier": null,
+    "decode_tok_s": null,
+    "prefill_tok_s": [
+      754,
+      1206,
+      2440
+    ],
+    "measured": true,
+    "self_measured": false,
+    "note": "社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除"
+  },
+  {
+    "kind": "voided_or_not_applicable",
+    "item": "CPU 专家池 miss 路径带宽（DRAM 42.55 GB/s + PCIe 28.9 GB/s）",
+    "verdict": "不适用于本机",
+    "reason": "作者实测的另一条路径；本机全 10240 专家驻显存、专家缓存命中率 100%（引擎日志 198949/199040），零 miss"
+  },
+  {
+    "kind": "voided_or_not_applicable",
+    "item": "『本机隐含 637–640 GB/s 已到顺序读天花板』",
+    "verdict": "作废（口径误用）",
+    "reason": "637–640 GB/s 是 R9700/gfx1201 平台的顺序读实测，本机 XTX 未测；且本机是散读，拿顺序读上界宣称“已到达天花板”不成立"
+  },
+  {
+    "kind": "voided_or_not_applicable",
+    "item": "『bs=1 解码是带宽绑，所以带宽没跑满是 kernel 写得差』",
+    "verdict": "作废（两句话并存）",
+    "reason": "vLLM 官方博客同时承认“理想 bs=1 是带宽绑”与“小层 eager 时启动开销主导、GPU 空转”；本机属后者为主 —— 图与融合把现实拉回理想，不是单纯 kernel 带宽问题"
+  },
+  {
+    "kind": "untested",
+    "items": [
+      "XTX 自己的顺序读上限（作者 637–640 是 R9700 平台）",
+      "本机缺口分配的逐项实测（STRATA_DECODE_TIMING=1 与 STRATA_VERIFY_PROFILE=1 未跑，后者会拖慢解码，只作对比不作测速）",
+      "GPU_MAX_HW_QUEUES=16 对本机 decode 的 micro 影响（作者注 gfx1200/1201 上“5 队列比 16 队列省 2–3.6%”，未在本机验证）",
+      "--spec 4 / --spec-min-p 组合在本机的 A/B（只有 MTP vs DF2 的 spec3/5/7 对照）",
+      "换结构化 fixture 后本机的接受率上限（杠杆最大、不动带宽，未测）"
+    ],
+    "note": "站点必须标明这些是未实测项，不得写成已验证结论"
+  },
+  {
+    "kind": "lever_ranking",
+    "levers": [
+      {
+        "rank": 1,
+        "lever": "换结构化 fixture / 提接受率",
+        "why": "Caldera conv→struct 2.1x，不动带宽",
+        "measured_on_this_box": false
+      },
+      {
+        "rank": 2,
+        "lever": "投机窗口 A/B（--spec 4、--spec-min-p）",
+        "why": "每周期多押一点，接受率撑住就净赚",
+        "measured_on_this_box": false
+      },
+      {
+        "rank": 3,
+        "lever": "内核谱系 / 融合（megakernel 路线）",
+        "why": "结构性最大杠杆；Radiance 历史实测 2–2.8x（已暂停）",
+        "measured_on_this_box": false
+      },
+      {
+        "rank": 4,
+        "lever": "batch 换聚合",
+        "why": "单流掉、聚合涨 1.7–2.3x，对单流“脑子”场景是负优化 —— 不建议",
+        "measured_on_this_box": true
+      },
+      {
+        "rank": 5,
+        "lever": "硬件税（960 → 60–67%）",
+        "why": "改不了，别追",
+        "measured_on_this_box": false
+      }
+    ]
+  }
 ]
