@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>configs/ · 配置实物</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="hero"><div class="wrap"><h1>configs/ · 配置实物</h1><p class="sub">从真机逐字抓下来再脱敏的<b>在跑配置</b>，不是手写示例（抓取 2026-12-30，全程只读）。<a href="../index.html">返回首页摘要</a> · <a href="../detail.html">全录十节</a></p></div></header>
+<main class="wrap">
+<table class="data">
+<thead><tr><th>文件</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td><a href="engine-qwen4-orig.json"><code>engine-qwen4-orig.json</code></a></td><td>Strata 引擎配置模板（UD-IQ4_XS 线）。启动命令、端口/host、模型路径全部以它为准；改配置 = 改这份 + 重启引擎</td></tr>
+<tr><td><a href="proxy-config-in-use.json"><code>proxy-config-in-use.json</code></a></td><td>排队代理（aifs）在用副本，权限 0600；clientKeys 三把 key 全部脱敏</td></tr>
+<tr><td><a href="proxy-config.example.json"><code>proxy-config.example.json</code></a></td><td>aifs 仓库自带示例（本无明文 key，原样收录）</td></tr>
+<tr><td><a href="systemd-fairshare-ai.live.service"><code>systemd-fairshare-ai.live.service</code></a></td><td>生产 systemd 单元，与真机字节一致</td></tr>
+<tr><td><a href="systemd-fairshare-ai.repo-template.service"><code>systemd-fairshare-ai.repo-template.service</code></a></td><td>仓库模板，比 live 版旧；注释里写明 <code>Restart=always</code> 的理由</td></tr>
+<tr><td><a href="client-providers-skeleton.json"><code>client-providers-skeleton.json</code></a></td><td>客户端 providers 段骨架（key 名 + 非敏感值），演示客户端怎么指向 8080</td></tr>
+<tr><td><a href="port-topology-cheatsheet.txt"><code>port-topology-cheatsheet.txt</code></a></td><td>端口绑定与进程小抄（ss -ltnp + systemctl 现场摘录，PID 已泛化）</td></tr>
+<tr><td><a href="README.md"><code>README.md</code></a></td><td>本目录说明与脱敏规则（密钥 → &lt;REDACTED_用途&gt;、内网 IP 泛化）</td></tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>

@@ -4,7 +4,8 @@
 （UD-IQ4_XS）的生产记录。内容只有三块：**配置、实测数据、走过的坑**，
 外加一份「照做能跑」的部署清单和五条验收指纹。
 
-- 站点入口：`index.html`（单页 + 锚点导航）
+- 站点入口：`index.html`（**摘要页**，刻意做小，方便 AI 读取不吃满上下文）+
+  `detail.html`（全录十节 + 锚点导航，完整实测账本、坑、配置附录都在这里）
 - 线上地址：`https://pasumao.github.io/xtx-local-llm/`
 - 本仓库可直接作为 GitHub Pages 的仓库根发布（Pages 选 *Deploy from a branch* →
   `main` / `root` 即可，无需构建步骤）。
@@ -12,15 +13,16 @@
 ## 目录结构
 
 ```
-index.html          站点正文（自包含：图表是预生成的内联 SVG，无 CDN、无 JS 依赖）
+index.html          摘要页（跑成了什么 / 部署要点 / 验收指纹 / 红线，各几条）
+detail.html         全录十节（自包含：图表是预生成的内联 SVG，无 CDN、无 JS 依赖）
 assets/style.css    样式
-configs/            真机逐字抓取后脱敏的在跑配置（7 个文件 + 说明）
-data/               机器可读实测账本（4 个 JSON）
+configs/            真机逐字抓取后脱敏的在跑配置（7 个文件 + 说明 + index.html）
+data/               机器可读实测账本（4 个 JSON + index.html）
 README.md           本文件
 ```
 
 没有 `package.json`，没有构建脚本，没有外部依赖。页面里的图是构建期写死在
-`index.html` 里的 SVG，断网也能渲染。
+`detail.html` 里的 SVG，断网也能渲染。
 
 ## 本地预览
 
@@ -31,8 +33,8 @@ python -m http.server 8000
 ```
 
 Windows 上请用 `python`（`python3` 可能是商店占位 stub），中文输出建议加
-`PYTHONUTF8=1`。直接双击 `index.html` 也能看，只有 `configs/`、`data/` 的
-下载链接在 `file://` 下表现略差。
+`PYTHONUTF8=1`。直接双击 `index.html` 或 `detail.html` 也能看，只有
+`configs/`、`data/` 的下载链接在 `file://` 下表现略差。
 
 ## 谁能照着复现
 
