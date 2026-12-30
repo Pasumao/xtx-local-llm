@@ -1,0 +1,7133 @@
+[
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   2075
+  ],
+  "engine_prompt_ms_per_stream": [
+   497.4
+  ],
+  "prefill_tok_s_per_stream": [
+   4171.7
+  ],
+  "decode_tok_s": [
+   300.0
+  ],
+  "ttft_s": [
+   0.505
+  ],
+  "agg_tok_s": 189.1,
+  "wall_s": 1.35,
+  "stream_wall_s": [
+   1.35
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.99,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    197,
+    178
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 191.1
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   2050
+  ],
+  "engine_prompt_ms_per_stream": [
+   447.5
+  ],
+  "prefill_tok_s_per_stream": [
+   4581.0
+  ],
+  "decode_tok_s": [
+   292.5
+  ],
+  "ttft_s": [
+   0.455
+  ],
+  "agg_tok_s": 193.1,
+  "wall_s": 1.33,
+  "stream_wall_s": [
+   1.33
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.01,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    187,
+    172
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 191.1
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   2048,
+   2048
+  ],
+  "engine_prompt_ms_per_stream": [
+   445.1,
+   441.1
+  ],
+  "prefill_tok_s_per_stream": [
+   4601.2,
+   4642.9
+  ],
+  "decode_tok_s": [
+   282.7,
+   270.7
+  ],
+  "ttft_s": [
+   0.452,
+   1.799
+  ],
+  "agg_tok_s": 186.7,
+  "wall_s": 2.74,
+  "stream_wall_s": [
+   1.35,
+   2.74
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.977,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    186,
+    168
+   ],
+   [
+    195,
+    164
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 187.2
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   2048,
+   2048
+  ],
+  "engine_prompt_ms_per_stream": [
+   438.4,
+   449.5
+  ],
+  "prefill_tok_s_per_stream": [
+   4671.5,
+   4556.2
+  ],
+  "decode_tok_s": [
+   275.9,
+   282.5
+  ],
+  "ttft_s": [
+   0.446,
+   1.824
+  ],
+  "agg_tok_s": 187.7,
+  "wall_s": 2.73,
+  "stream_wall_s": [
+   1.37,
+   2.73
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.982,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    191,
+    166
+   ],
+   [
+    190,
+    168
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 187.2
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   16163
+  ],
+  "engine_prompt_ms_per_stream": [
+   2702.6
+  ],
+  "prefill_tok_s_per_stream": [
+   5980.5
+  ],
+  "decode_tok_s": [
+   292.5
+  ],
+  "ttft_s": [
+   2.712
+  ],
+  "agg_tok_s": 71.4,
+  "wall_s": 3.58,
+  "stream_wall_s": [
+   3.58
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.007,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    193,
+    176
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 70.9
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   16383
+  ],
+  "engine_prompt_ms_per_stream": [
+   2756.5
+  ],
+  "prefill_tok_s_per_stream": [
+   5943.4
+  ],
+  "decode_tok_s": [
+   293.5
+  ],
+  "ttft_s": [
+   2.766
+  ],
+  "agg_tok_s": 70.4,
+  "wall_s": 3.63,
+  "stream_wall_s": [
+   3.63
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.993,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    197,
+    176
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 70.9
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   16385,
+   16385
+  ],
+  "engine_prompt_ms_per_stream": [
+   2749.9,
+   2754.8
+  ],
+  "prefill_tok_s_per_stream": [
+   5958.4,
+   5947.8
+  ],
+  "decode_tok_s": [
+   277.9,
+   276.7
+  ],
+  "ttft_s": [
+   2.76,
+   6.437
+  ],
+  "agg_tok_s": 69.5,
+  "wall_s": 7.37,
+  "stream_wall_s": [
+   7.36,
+   3.68
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.98,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    188,
+    169
+   ],
+   [
+    195,
+    169
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 69.1
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   16383,
+   16383
+  ],
+  "engine_prompt_ms_per_stream": [
+   2759.3,
+   2766.5
+  ],
+  "prefill_tok_s_per_stream": [
+   5937.4,
+   5921.9
+  ],
+  "decode_tok_s": [
+   267.3,
+   269.6
+  ],
+  "ttft_s": [
+   2.769,
+   6.494
+  ],
+  "agg_tok_s": 68.7,
+  "wall_s": 7.45,
+  "stream_wall_s": [
+   7.45,
+   3.73
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.969,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    188,
+    165
+   ],
+   [
+    198,
+    166
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 69.1
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   65438
+  ],
+  "engine_prompt_ms_per_stream": [
+   10492.5
+  ],
+  "prefill_tok_s_per_stream": [
+   6236.6
+  ],
+  "decode_tok_s": [
+   233.8
+  ],
+  "ttft_s": [
+   10.51
+  ],
+  "agg_tok_s": 22.1,
+  "wall_s": 11.61,
+  "stream_wall_s": [
+   11.61
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.009,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    189,
+    153
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 21.9
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   65534
+  ],
+  "engine_prompt_ms_per_stream": [
+   10752.9
+  ],
+  "prefill_tok_s_per_stream": [
+   6094.5
+  ],
+  "decode_tok_s": [
+   244.6
+  ],
+  "ttft_s": [
+   10.771
+  ],
+  "agg_tok_s": 21.7,
+  "wall_s": 11.82,
+  "stream_wall_s": [
+   11.82
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.991,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    196,
+    160
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 21.9
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   65536,
+   65536
+  ],
+  "engine_prompt_ms_per_stream": [
+   10555.2,
+   10549.0
+  ],
+  "prefill_tok_s_per_stream": [
+   6208.9,
+   6212.5
+  ],
+  "decode_tok_s": [
+   251.0,
+   246.6
+  ],
+  "ttft_s": [
+   10.574,
+   22.148
+  ],
+  "agg_tok_s": 22.1,
+  "wall_s": 23.21,
+  "stream_wall_s": [
+   11.62,
+   23.21
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.009,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    194,
+    162
+   ],
+   [
+    193,
+    160
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 22.1
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   65536,
+   65536
+  ],
+  "engine_prompt_ms_per_stream": [
+   10556.6,
+   10606.9
+  ],
+  "prefill_tok_s_per_stream": [
+   6208.1,
+   6178.6
+  ],
+  "decode_tok_s": [
+   252.9,
+   263.9
+  ],
+  "ttft_s": [
+   10.575,
+   22.201
+  ],
+  "agg_tok_s": 22.1,
+  "wall_s": 23.2,
+  "stream_wall_s": [
+   11.61,
+   23.2
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.009,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    193,
+    163
+   ],
+   [
+    192,
+    168
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 22.1
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 262144,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   262054
+  ],
+  "engine_prompt_ms_per_stream": [
+   44563.0
+  ],
+  "prefill_tok_s_per_stream": [
+   5880.5
+  ],
+  "decode_tok_s": [
+   245.8
+  ],
+  "ttft_s": [
+   44.625
+  ],
+  "agg_tok_s": 5.6,
+  "wall_s": 45.68,
+  "stream_wall_s": [
+   45.68
+  ],
+  "solo_denominator_agg_tok_s": 5.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=262144 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.0,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    193,
+    169
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 5.6
+ },
+ {
+  "arm": "S",
+  "arm_label": "老线·生产 8080 同配置基准臂（无 batch，打生产口）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 262144,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "生产 8080 原样：kv-resident 49152、expert-cache 10240（16.25 GiB）、无 batch、无 batch-mtp、vision=GPU、vram-reserve 640 MiB、MTP3/spec 3、prefill 32768、max-context 1048576；实测 free 698 MiB",
+  "prompt_tokens": [
+   262144,
+   262144
+  ],
+  "engine_prompt_ms_per_stream": [
+   44998.0,
+   45248.6
+  ],
+  "prefill_tok_s_per_stream": [
+   5825.7,
+   5793.4
+  ],
+  "decode_tok_s": [
+   242.5,
+   244.5
+  ],
+  "ttft_s": [
+   45.057,
+   91.379
+  ],
+  "agg_tok_s": 5.5,
+  "wall_s": 92.55,
+  "stream_wall_s": [
+   92.54,
+   46.2
+  ],
+  "solo_denominator_agg_tok_s": 5.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=262144 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.982,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 698,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    195,
+    166
+   ],
+   [
+    195,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 5.5
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   770.8
+  ],
+  "prefill_tok_s_per_stream": [
+   2693.3
+  ],
+  "decode_tok_s": [
+   272.9
+  ],
+  "ttft_s": [
+   0.779
+  ],
+  "agg_tok_s": 149.5,
+  "wall_s": 1.71,
+  "stream_wall_s": [
+   1.71
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.782,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    192,
+    166
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 169.1,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.885,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 169.1 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   438.9
+  ],
+  "prefill_tok_s_per_stream": [
+   4668.5
+  ],
+  "decode_tok_s": [
+   279.8
+  ],
+  "ttft_s": [
+   0.446
+  ],
+  "agg_tok_s": 188.7,
+  "wall_s": 1.36,
+  "stream_wall_s": [
+   1.36
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.987,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    186,
+    166
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 169.1,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.885,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 169.1 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   439.5,
+   448.4
+  ],
+  "prefill_tok_s_per_stream": [
+   4662.1,
+   4569.6
+  ],
+  "decode_tok_s": [
+   278.4,
+   287.5
+  ],
+  "ttft_s": [
+   0.447,
+   1.815
+  ],
+  "agg_tok_s": 189.4,
+  "wall_s": 2.7,
+  "stream_wall_s": [
+   2.7,
+   1.36
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.991,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.012,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    189,
+    166
+   ],
+   [
+    184,
+    169
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 190.35,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.017,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 190.35 ÷ 同版基线臂 S 同档同流数聚合中位 187.2",
+  "note": "同版同流数比 1.012 的基线臂 = S"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   450.3,
+   443.7
+  ],
+  "prefill_tok_s_per_stream": [
+   4545.9,
+   4613.5
+  ],
+  "decode_tok_s": [
+   282.7,
+   293.7
+  ],
+  "ttft_s": [
+   0.457,
+   1.807
+  ],
+  "agg_tok_s": 191.3,
+  "wall_s": 2.68,
+  "stream_wall_s": [
+   2.68,
+   1.36
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.001,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.022,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    191,
+    168
+   ],
+   [
+    185,
+    171
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 190.35,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.017,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 190.35 ÷ 同版基线臂 S 同档同流数聚合中位 187.2",
+  "note": "同版同流数比 1.022 的基线臂 = S"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   16164
+  ],
+  "engine_prompt_ms_per_stream": [
+   2703.6
+  ],
+  "prefill_tok_s_per_stream": [
+   5978.7
+  ],
+  "decode_tok_s": [
+   268.7
+  ],
+  "ttft_s": [
+   2.713
+  ],
+  "agg_tok_s": 69.9,
+  "wall_s": 3.66,
+  "stream_wall_s": [
+   3.66
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.986,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    189,
+    165
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 69.45,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.98,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=1 聚合中位 69.45 ÷ 同版基线臂 S 同档同流数聚合中位 70.9"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2772.9
+  ],
+  "prefill_tok_s_per_stream": [
+   5908.6
+  ],
+  "decode_tok_s": [
+   275.5
+  ],
+  "ttft_s": [
+   2.783
+  ],
+  "agg_tok_s": 69.0,
+  "wall_s": 3.71,
+  "stream_wall_s": [
+   3.71
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.973,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    184,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 69.45,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.98,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=1 聚合中位 69.45 ÷ 同版基线臂 S 同档同流数聚合中位 70.9"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2777.1,
+   2774.2
+  ],
+  "prefill_tok_s_per_stream": [
+   5899.7,
+   5905.8
+  ],
+  "decode_tok_s": [
+   268.7,
+   262.1
+  ],
+  "ttft_s": [
+   2.787,
+   6.515
+  ],
+  "agg_tok_s": 68.3,
+  "wall_s": 7.5,
+  "stream_wall_s": [
+   7.5,
+   3.74
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.963,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 0.988,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    187,
+    164
+   ],
+   [
+    183,
+    161
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 68.55,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.992,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.55 ÷ 同版基线臂 S 同档同流数聚合中位 69.1",
+  "note": "同版同流数比 0.988 的基线臂 = S"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2770.2,
+   2775.6
+  ],
+  "prefill_tok_s_per_stream": [
+   5914.4,
+   5902.9
+  ],
+  "decode_tok_s": [
+   271.9,
+   272.9
+  ],
+  "ttft_s": [
+   2.78,
+   6.498
+  ],
+  "agg_tok_s": 68.8,
+  "wall_s": 7.44,
+  "stream_wall_s": [
+   7.44,
+   3.72
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.97,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 0.996,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    188,
+    166
+   ],
+   [
+    184,
+    166
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 68.55,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.992,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.55 ÷ 同版基线臂 S 同档同流数聚合中位 69.1",
+  "note": "同版同流数比 0.996 的基线臂 = S"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   65432
+  ],
+  "engine_prompt_ms_per_stream": [
+   10526.7
+  ],
+  "prefill_tok_s_per_stream": [
+   6215.8
+  ],
+  "decode_tok_s": [
+   257.5
+  ],
+  "ttft_s": [
+   10.547
+  ],
+  "agg_tok_s": 22.2,
+  "wall_s": 11.54,
+  "stream_wall_s": [
+   11.54
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.014,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    190,
+    165
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 21.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.977,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=1 聚合中位 21.4 ÷ 同版基线臂 S 同档同流数聚合中位 21.9"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   65533
+  ],
+  "engine_prompt_ms_per_stream": [
+   11332.5
+  ],
+  "prefill_tok_s_per_stream": [
+   5782.7
+  ],
+  "decode_tok_s": [
+   237.3
+  ],
+  "ttft_s": [
+   11.352
+  ],
+  "agg_tok_s": 20.6,
+  "wall_s": 12.43,
+  "stream_wall_s": [
+   12.43
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.941,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    204,
+    158
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 21.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.977,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=1 聚合中位 21.4 ÷ 同版基线臂 S 同档同流数聚合中位 21.9"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   65537,
+   65537
+  ],
+  "engine_prompt_ms_per_stream": [
+   10728.5,
+   10704.4
+  ],
+  "prefill_tok_s_per_stream": [
+   6108.7,
+   6122.4
+  ],
+  "decode_tok_s": [
+   256.2,
+   249.3
+  ],
+  "ttft_s": [
+   10.748,
+   22.458
+  ],
+  "agg_tok_s": 21.8,
+  "wall_s": 23.51,
+  "stream_wall_s": [
+   11.77,
+   23.51
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.995,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.986,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    193,
+    164
+   ],
+   [
+    205,
+    163
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 21.8,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.986,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 21.8 ÷ 同版基线臂 S 同档同流数聚合中位 22.1",
+  "note": "同版同流数比 0.986 的基线臂 = S"
+ },
+ {
+  "arm": "S2",
+  "arm_label": "老线·单路 + 视觉 CPU + 低驻留（通道对照）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "派生自生产 orig-full.json：kv-resident 32832、expert-cache 10240、batch 关、batch-mtp 关、vision=CPU、vram-reserve 512 MiB、STRATA_PARALLEL_FORCE=1、端口 8095",
+  "prompt_tokens": [
+   65536,
+   65536
+  ],
+  "engine_prompt_ms_per_stream": [
+   10700.7,
+   10720.6
+  ],
+  "prefill_tok_s_per_stream": [
+   6124.5,
+   6113.1
+  ],
+  "decode_tok_s": [
+   242.6,
+   266.2
+  ],
+  "ttft_s": [
+   10.721,
+   22.498
+  ],
+  "agg_tok_s": 21.8,
+  "wall_s": 23.49,
+  "stream_wall_s": [
+   23.49,
+   11.8
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.995,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.986,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    197,
+    159
+   ],
+   [
+    184,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 21.8,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.986,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 21.8 ÷ 同版基线臂 S 同档同流数聚合中位 22.1",
+  "note": "同版同流数比 0.986 的基线臂 = S"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   763.5
+  ],
+  "prefill_tok_s_per_stream": [
+   2719.1
+  ],
+  "decode_tok_s": [
+   297.1
+  ],
+  "ttft_s": [
+   0.772
+  ],
+  "agg_tok_s": 157.2,
+  "wall_s": 1.63,
+  "stream_wall_s": [
+   1.63
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.823,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    193,
+    176
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 173.35,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.907,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 173.35 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   443.1
+  ],
+  "prefill_tok_s_per_stream": [
+   4624.2
+  ],
+  "decode_tok_s": [
+   282.9
+  ],
+  "ttft_s": [
+   0.45
+  ],
+  "agg_tok_s": 189.5,
+  "wall_s": 1.35,
+  "stream_wall_s": [
+   1.35
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.992,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    185,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 173.35,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.907,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 173.35 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   442.4,
+   448.0
+  ],
+  "prefill_tok_s_per_stream": [
+   4631.6,
+   4573.7
+  ],
+  "decode_tok_s": [
+   281.1,
+   284.5
+  ],
+  "ttft_s": [
+   0.449,
+   1.809
+  ],
+  "agg_tok_s": 189.2,
+  "wall_s": 2.71,
+  "stream_wall_s": [
+   2.71,
+   1.36
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.99,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.011,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    188,
+    167
+   ],
+   [
+    181,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 1.011 的基线臂 = S",
+  "group_agg_median": 187.95,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.004,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 187.95 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   438.3,
+   449.3
+  ],
+  "prefill_tok_s_per_stream": [
+   4670.3,
+   4556.0
+  ],
+  "decode_tok_s": [
+   276.3,
+   277.5
+  ],
+  "ttft_s": [
+   0.445,
+   1.822
+  ],
+  "agg_tok_s": 186.7,
+  "wall_s": 2.74,
+  "stream_wall_s": [
+   2.74,
+   1.37
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.977,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 0.997,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    183,
+    164
+   ],
+   [
+    193,
+    166
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 0.997 的基线臂 = S",
+  "group_agg_median": 187.95,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.004,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 187.95 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16164
+  ],
+  "engine_prompt_ms_per_stream": [
+   2690.7
+  ],
+  "prefill_tok_s_per_stream": [
+   6007.4
+  ],
+  "decode_tok_s": [
+   260.5
+  ],
+  "ttft_s": [
+   2.7
+  ],
+  "agg_tok_s": 69.6,
+  "wall_s": 3.68,
+  "stream_wall_s": [
+   3.68
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.982,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    196,
+    162
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 69.3,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.977,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=1 聚合中位 69.3 ÷ 同版基线臂 S 同档同流数聚合中位 70.9"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2765.9
+  ],
+  "prefill_tok_s_per_stream": [
+   5923.6
+  ],
+  "decode_tok_s": [
+   272.6
+  ],
+  "ttft_s": [
+   2.776
+  ],
+  "agg_tok_s": 69.0,
+  "wall_s": 3.71,
+  "stream_wall_s": [
+   3.71
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.973,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    193,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 69.3,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.977,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=1 聚合中位 69.3 ÷ 同版基线臂 S 同档同流数聚合中位 70.9"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2763.8,
+   2766.8
+  ],
+  "prefill_tok_s_per_stream": [
+   5928.1,
+   5921.6
+  ],
+  "decode_tok_s": [
+   266.5,
+   275.2
+  ],
+  "ttft_s": [
+   2.774,
+   6.502
+  ],
+  "agg_tok_s": 68.9,
+  "wall_s": 7.44,
+  "stream_wall_s": [
+   3.74,
+   7.44
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.972,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 0.997,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    194,
+    164
+   ],
+   [
+    195,
+    168
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 0.997 的基线臂 = S",
+  "group_agg_median": 68.85,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.996,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.85 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2769.0,
+   2774.9
+  ],
+  "prefill_tok_s_per_stream": [
+   5916.9,
+   5904.4
+  ],
+  "decode_tok_s": [
+   271.1,
+   272.1
+  ],
+  "ttft_s": [
+   2.778,
+   6.499
+  ],
+  "agg_tok_s": 68.8,
+  "wall_s": 7.44,
+  "stream_wall_s": [
+   7.44,
+   3.73
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.97,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 0.996,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    196,
+    166
+   ],
+   [
+    198,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 0.996 的基线臂 = S",
+  "group_agg_median": 68.85,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.996,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.85 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 30000,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   29970,
+   29970
+  ],
+  "engine_prompt_ms_per_stream": [
+   5009.6,
+   5225.5
+  ],
+  "prefill_tok_s_per_stream": [
+   5982.5,
+   5735.3
+  ],
+  "decode_tok_s": [
+   280.3,
+   279.4
+  ],
+  "ttft_s": [
+   5.022,
+   11.163
+  ],
+  "agg_tok_s": 42.3,
+  "wall_s": 12.09,
+  "stream_wall_s": [
+   5.95,
+   12.09
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（S 臂 tier=30000 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    196,
+    172
+   ],
+   [
+    190,
+    171
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 42.4
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 30000,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   29999,
+   29999
+  ],
+  "engine_prompt_ms_per_stream": [
+   5050.3,
+   5052.2
+  ],
+  "prefill_tok_s_per_stream": [
+   5940.0,
+   5937.8
+  ],
+  "decode_tok_s": [
+   265.8,
+   269.6
+  ],
+  "ttft_s": [
+   5.063,
+   11.079
+  ],
+  "agg_tok_s": 42.5,
+  "wall_s": 12.04,
+  "stream_wall_s": [
+   6.03,
+   12.04
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（S 臂 tier=30000 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    193,
+    166
+   ],
+   [
+    194,
+    168
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 42.4
+ },
+ {
+  "arm": "A1",
+  "arm_label": "老线·--batch 1 + 32K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "over",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 32832、--batch-mtp（写进配置但被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   65497,
+   65497
+  ],
+  "engine_prompt_ms_per_stream": [
+   10580.4,
+   11148.8
+  ],
+  "prefill_tok_s_per_stream": [
+   6190.4,
+   5874.8
+  ],
+  "decode_tok_s": [
+   255.6,
+   273.7
+  ],
+  "ttft_s": [
+   10.6,
+   22.756
+  ],
+  "agg_tok_s": 21.6,
+  "wall_s": 23.72,
+  "stream_wall_s": [
+   23.72,
+   11.62
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.986,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.977,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    192,
+    164
+   ],
+   [
+    187,
+    171
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "超档：该请求 prompt 超出本臂 --batch-context(32832)，聚合值只作参考不作结论；身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 0.977 的基线臂 = S",
+  "group_agg_median": 21.6,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.977,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 21.6 ÷ 同版基线臂 S 同档同流数聚合中位 22.1"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   832.2
+  ],
+  "prefill_tok_s_per_stream": [
+   2494.6
+  ],
+  "decode_tok_s": [
+   310.6
+  ],
+  "ttft_s": [
+   0.839
+  ],
+  "agg_tok_s": 154.2,
+  "wall_s": 1.66,
+  "stream_wall_s": [
+   1.66
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.807,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    191,
+    179
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 171.2,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.896,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 171.2 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   483.3
+  ],
+  "prefill_tok_s_per_stream": [
+   4239.6
+  ],
+  "decode_tok_s": [
+   293.1
+  ],
+  "ttft_s": [
+   0.491
+  ],
+  "agg_tok_s": 188.2,
+  "wall_s": 1.36,
+  "stream_wall_s": [
+   1.36
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.985,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    181,
+    170
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 171.2,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.896,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 171.2 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   487.0,
+   504.6
+  ],
+  "prefill_tok_s_per_stream": [
+   4207.4,
+   4060.6
+  ],
+  "decode_tok_s": [
+   129.9,
+   176.5
+  ],
+  "ttft_s": [
+   0.494,
+   1.031
+  ],
+  "agg_tok_s": 205.8,
+  "wall_s": 2.49,
+  "stream_wall_s": [
+   2.49,
+   2.47
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.077,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.099,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    134,
+    120
+   ],
+   [
+    135,
+    120
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 208.05,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.111,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 208.05 ÷ 同版基线臂 S 同档同流数聚合中位 187.2",
+  "note": "同版同流数比 1.099 的基线臂 = S"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   486.8,
+   522.2
+  ],
+  "prefill_tok_s_per_stream": [
+   4205.0,
+   3920.0
+  ],
+  "decode_tok_s": [
+   132.4,
+   184.0
+  ],
+  "ttft_s": [
+   0.495,
+   1.036
+  ],
+  "agg_tok_s": 210.3,
+  "wall_s": 2.43,
+  "stream_wall_s": [
+   2.43,
+   2.43
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.1,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.123,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    135,
+    120
+   ],
+   [
+    134,
+    121
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 208.05,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.111,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 208.05 ÷ 同版基线臂 S 同档同流数聚合中位 187.2",
+  "note": "同版同流数比 1.123 的基线臂 = S"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16164
+  ],
+  "engine_prompt_ms_per_stream": [
+   2786.7
+  ],
+  "prefill_tok_s_per_stream": [
+   5800.4
+  ],
+  "decode_tok_s": [
+   308.4
+  ],
+  "ttft_s": [
+   2.796
+  ],
+  "agg_tok_s": 70.6,
+  "wall_s": 3.62,
+  "stream_wall_s": [
+   3.62
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.996,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    194,
+    180
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 69.15,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.975,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=1 聚合中位 69.15 ÷ 同版基线臂 S 同档同流数聚合中位 70.9"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2850.2
+  ],
+  "prefill_tok_s_per_stream": [
+   5748.4
+  ],
+  "decode_tok_s": [
+   276.3
+  ],
+  "ttft_s": [
+   2.86
+  ],
+  "agg_tok_s": 67.7,
+  "wall_s": 3.78,
+  "stream_wall_s": [
+   3.78
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.955,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    191,
+    168
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 69.15,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.975,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=1 聚合中位 69.15 ÷ 同版基线臂 S 同档同流数聚合中位 70.9"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2852.4,
+   2870.9
+  ],
+  "prefill_tok_s_per_stream": [
+   5743.9,
+   5706.9
+  ],
+  "decode_tok_s": [
+   58.5,
+   173.4
+  ],
+  "ttft_s": [
+   2.862,
+   5.772
+  ],
+  "agg_tok_s": 70.4,
+  "wall_s": 7.27,
+  "stream_wall_s": [
+   7.27,
+   7.26
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.993,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 1.019,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    134,
+    120
+   ],
+   [
+    134,
+    121
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 70.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.019,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 70.4 ÷ 同版基线臂 S 同档同流数聚合中位 69.1",
+  "note": "同版同流数比 1.019 的基线臂 = S"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2848.7,
+   2861.1
+  ],
+  "prefill_tok_s_per_stream": [
+   5751.4,
+   5726.5
+  ],
+  "decode_tok_s": [
+   59.0,
+   172.1
+  ],
+  "ttft_s": [
+   2.859,
+   5.758
+  ],
+  "agg_tok_s": 70.4,
+  "wall_s": 7.27,
+  "stream_wall_s": [
+   7.22,
+   7.27
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.993,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 1.019,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    132,
+    122
+   ],
+   [
+    137,
+    118
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 70.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.019,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 70.4 ÷ 同版基线臂 S 同档同流数聚合中位 69.1",
+  "note": "同版同流数比 1.019 的基线臂 = S"
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 30000,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   29970,
+   29970
+  ],
+  "engine_prompt_ms_per_stream": [
+   5106.7,
+   5296.4
+  ],
+  "prefill_tok_s_per_stream": [
+   5868.8,
+   5658.6
+  ],
+  "decode_tok_s": [
+   37.7,
+   172.4
+  ],
+  "ttft_s": [
+   5.12,
+   10.479
+  ],
+  "agg_tok_s": 42.7,
+  "wall_s": 12.0,
+  "stream_wall_s": [
+   11.97,
+   12.0
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（S 臂 tier=30000 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    131,
+    123
+   ],
+   [
+    134,
+    121
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 42.75
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 30000,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   29999,
+   29999
+  ],
+  "engine_prompt_ms_per_stream": [
+   5163.5,
+   5181.0
+  ],
+  "prefill_tok_s_per_stream": [
+   5809.8,
+   5790.2
+  ],
+  "decode_tok_s": [
+   38.0,
+   169.4
+  ],
+  "ttft_s": [
+   5.177,
+   10.406
+  ],
+  "agg_tok_s": 42.8,
+  "wall_s": 11.96,
+  "stream_wall_s": [
+   11.96,
+   11.96
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（S 臂 tier=30000 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    136,
+    118
+   ],
+   [
+    135,
+    120
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 42.75
+ },
+ {
+  "arm": "A2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "over",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   65497,
+   65497
+  ],
+  "engine_prompt_ms_per_stream": [
+   11091.2,
+   11673.3
+  ],
+  "prefill_tok_s_per_stream": [
+   5905.3,
+   5610.8
+  ],
+  "decode_tok_s": [
+   253.7,
+   257.0
+  ],
+  "ttft_s": [
+   11.111,
+   23.788
+  ],
+  "agg_tok_s": 20.6,
+  "wall_s": 24.81,
+  "stream_wall_s": [
+   12.14,
+   24.81
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.941,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.932,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    195,
+    164
+   ],
+   [
+    187,
+    164
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "超档：该请求 prompt 超出本臂 --batch-context(32832)，聚合值只作参考不作结论；同版同流数比 0.932 的基线臂 = S",
+  "group_agg_median": 20.6,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.932,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 20.6 ÷ 同版基线臂 S 同档同流数聚合中位 22.1"
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2077
+  ],
+  "engine_prompt_ms_per_stream": [
+   788.8
+  ],
+  "prefill_tok_s_per_stream": [
+   2633.1
+  ],
+  "decode_tok_s": [
+   308.7
+  ],
+  "ttft_s": [
+   0.796
+  ],
+  "agg_tok_s": 157.9,
+  "wall_s": 1.62,
+  "stream_wall_s": [
+   1.62
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.826,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    190,
+    178
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）",
+  "group_agg_median": 176.35,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.923,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 176.35 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2050
+  ],
+  "engine_prompt_ms_per_stream": [
+   450.2
+  ],
+  "prefill_tok_s_per_stream": [
+   4553.5
+  ],
+  "decode_tok_s": [
+   297.2
+  ],
+  "ttft_s": [
+   0.457
+  ],
+  "agg_tok_s": 194.8,
+  "wall_s": 1.31,
+  "stream_wall_s": [
+   1.31
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.019,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    182,
+    172
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）",
+  "group_agg_median": 176.35,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.923,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 176.35 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   444.1,
+   471.3
+  ],
+  "prefill_tok_s_per_stream": [
+   4609.3,
+   4343.3
+  ],
+  "decode_tok_s": [
+   107.0,
+   133.6
+  ],
+  "ttft_s": [
+   0.451,
+   0.947
+  ],
+  "agg_tok_s": 178.5,
+  "wall_s": 2.87,
+  "stream_wall_s": [
+   2.87,
+   2.85
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.934,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 0.954,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）；同版同流数比 0.954 的基线臂 = S",
+  "group_agg_median": 179.85,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.961,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 179.85 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2048,
+   2048
+  ],
+  "engine_prompt_ms_per_stream": [
+   444.6,
+   467.2
+  ],
+  "prefill_tok_s_per_stream": [
+   4606.4,
+   4383.6
+  ],
+  "decode_tok_s": [
+   108.8,
+   136.4
+  ],
+  "ttft_s": [
+   0.452,
+   0.943
+  ],
+  "agg_tok_s": 181.2,
+  "wall_s": 2.83,
+  "stream_wall_s": [
+   2.83,
+   2.81
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.948,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 0.968,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）；同版同流数比 0.968 的基线臂 = S",
+  "group_agg_median": 179.85,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.961,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 179.85 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16158,
+   16158
+  ],
+  "engine_prompt_ms_per_stream": [
+   2705.6,
+   2759.5
+  ],
+  "prefill_tok_s_per_stream": [
+   5972.1,
+   5855.4
+  ],
+  "decode_tok_s": [
+   54.6,
+   133.9
+  ],
+  "ttft_s": [
+   2.716,
+   5.509
+  ],
+  "agg_tok_s": 68.8,
+  "wall_s": 7.44,
+  "stream_wall_s": [
+   7.44,
+   7.43
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.97,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 0.996,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）；同版同流数比 0.996 的基线臂 = S",
+  "group_agg_median": 68.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.99,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.4 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16383,
+   16383
+  ],
+  "engine_prompt_ms_per_stream": [
+   2766.2,
+   2790.9
+  ],
+  "prefill_tok_s_per_stream": [
+   5922.6,
+   5870.1
+  ],
+  "decode_tok_s": [
+   54.2,
+   133.7
+  ],
+  "ttft_s": [
+   2.776,
+   5.598
+  ],
+  "agg_tok_s": 68.0,
+  "wall_s": 7.53,
+  "stream_wall_s": [
+   7.52,
+   7.53
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.959,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 0.984,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）；同版同流数比 0.984 的基线臂 = S",
+  "group_agg_median": 68.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.99,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.4 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 30000,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   29969,
+   29969
+  ],
+  "engine_prompt_ms_per_stream": [
+   5019.9,
+   5218.1
+  ],
+  "prefill_tok_s_per_stream": [
+   5970.0,
+   5743.3
+  ],
+  "decode_tok_s": [
+   35.7,
+   133.2
+  ],
+  "ttft_s": [
+   5.033,
+   10.288
+  ],
+  "agg_tok_s": 41.8,
+  "wall_s": 12.24,
+  "stream_wall_s": [
+   12.24,
+   12.23
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（S 臂 tier=30000 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）",
+  "group_agg_median": 42.0
+ },
+ {
+  "arm": "A2n",
+  "arm_label": "老线·--batch 2 无 --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 30000,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、batch-mtp 关、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   29999,
+   29999
+  ],
+  "engine_prompt_ms_per_stream": [
+   5056.7,
+   5071.7
+  ],
+  "prefill_tok_s_per_stream": [
+   5932.5,
+   5915.0
+  ],
+  "decode_tok_s": [
+   36.4,
+   132.1
+  ],
+  "ttft_s": [
+   5.069,
+   10.177
+  ],
+  "agg_tok_s": 42.2,
+  "wall_s": 12.14,
+  "stream_wall_s": [
+   12.13,
+   12.14
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（S 臂 tier=30000 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1148,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "drafts=[0,0] 证实批量窗口内确实无 MTP 草稿（batch-mtp 关）",
+  "group_agg_median": 42.0
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   766.6
+  ],
+  "prefill_tok_s_per_stream": [
+   2708.1
+  ],
+  "decode_tok_s": [
+   312.9
+  ],
+  "ttft_s": [
+   0.775
+  ],
+  "agg_tok_s": 161.2,
+  "wall_s": 1.59,
+  "stream_wall_s": [
+   1.59
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.844,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    190,
+    180
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 172.5,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.903,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 172.5 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   442.5
+  ],
+  "prefill_tok_s_per_stream": [
+   4630.5
+  ],
+  "decode_tok_s": [
+   270.2
+  ],
+  "ttft_s": [
+   0.45
+  ],
+  "agg_tok_s": 183.8,
+  "wall_s": 1.39,
+  "stream_wall_s": [
+   1.39
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.962,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    187,
+    162
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读",
+  "group_agg_median": 172.5,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.903,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 172.5 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   437.8,
+   450.8
+  ],
+  "prefill_tok_s_per_stream": [
+   4680.2,
+   4545.3
+  ],
+  "decode_tok_s": [
+   276.4,
+   282.7
+  ],
+  "ttft_s": [
+   0.445,
+   1.823
+  ],
+  "agg_tok_s": 187.9,
+  "wall_s": 2.73,
+  "stream_wall_s": [
+   1.37,
+   2.73
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.983,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.004,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    199,
+    167
+   ],
+   [
+    191,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 1.004 的基线臂 = S",
+  "group_agg_median": 189.05,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.01,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 189.05 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   438.2,
+   446.5
+  ],
+  "prefill_tok_s_per_stream": [
+   4671.4,
+   4584.5
+  ],
+  "decode_tok_s": [
+   277.4,
+   291.4
+  ],
+  "ttft_s": [
+   0.445,
+   1.815
+  ],
+  "agg_tok_s": 190.2,
+  "wall_s": 2.69,
+  "stream_wall_s": [
+   1.37,
+   2.69
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.995,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.016,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    189,
+    165
+   ],
+   [
+    195,
+    171
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 1.016 的基线臂 = S",
+  "group_agg_median": 189.05,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.01,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 189.05 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16164,
+   16164
+  ],
+  "engine_prompt_ms_per_stream": [
+   2696.0,
+   2741.4
+  ],
+  "prefill_tok_s_per_stream": [
+   5995.5,
+   5896.3
+  ],
+  "decode_tok_s": [
+   275.2,
+   309.3
+  ],
+  "ttft_s": [
+   2.706,
+   6.379
+  ],
+  "agg_tok_s": 71.0,
+  "wall_s": 7.21,
+  "stream_wall_s": [
+   3.64,
+   7.21
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.001,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 1.027,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    188,
+    167
+   ],
+   [
+    193,
+    180
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 1.027 的基线臂 = S",
+  "group_agg_median": 70.15,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.015,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 70.15 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2759.5,
+   2767.9
+  ],
+  "prefill_tok_s_per_stream": [
+   5937.3,
+   5919.3
+  ],
+  "decode_tok_s": [
+   276.0,
+   280.2
+  ],
+  "ttft_s": [
+   2.769,
+   6.466
+  ],
+  "agg_tok_s": 69.3,
+  "wall_s": 7.38,
+  "stream_wall_s": [
+   3.7,
+   7.38
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.977,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 1.003,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    191,
+    167
+   ],
+   [
+    192,
+    169
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 1.003 的基线臂 = S",
+  "group_agg_median": 70.15,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.015,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 70.15 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   65432,
+   65432
+  ],
+  "engine_prompt_ms_per_stream": [
+   10574.0,
+   11307.3
+  ],
+  "prefill_tok_s_per_stream": [
+   6188.0,
+   5786.7
+  ],
+  "decode_tok_s": [
+   262.8,
+   260.9
+  ],
+  "ttft_s": [
+   10.595,
+   22.881
+  ],
+  "agg_tok_s": 21.4,
+  "wall_s": 23.89,
+  "stream_wall_s": [
+   11.59,
+   23.89
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.977,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.968,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    196,
+    168
+   ],
+   [
+    192,
+    167
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 0.968 的基线臂 = S",
+  "group_agg_median": 21.65,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.98,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 21.65 ÷ 同版基线臂 S 同档同流数聚合中位 22.1"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   65533,
+   65533
+  ],
+  "engine_prompt_ms_per_stream": [
+   10644.4,
+   10699.2
+  ],
+  "prefill_tok_s_per_stream": [
+   6156.6,
+   6125.0
+  ],
+  "decode_tok_s": [
+   259.0,
+   253.2
+  ],
+  "ttft_s": [
+   10.664,
+   22.353
+  ],
+  "agg_tok_s": 21.9,
+  "wall_s": 23.39,
+  "stream_wall_s": [
+   23.39,
+   11.68
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.0,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.991,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    198,
+    167
+   ],
+   [
+    197,
+    163
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 0.991 的基线臂 = S",
+  "group_agg_median": 21.65,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.98,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 21.65 ÷ 同版基线臂 S 同档同流数聚合中位 22.1"
+ },
+ {
+  "arm": "B1",
+  "arm_label": "老线·--batch 1 + 512K 槽（被引擎降级为控制组）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 262144,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 10240、--batch 1、--batch-context 524288、--batch-mtp（被引擎自述关闭）、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   262053,
+   262053
+  ],
+  "engine_prompt_ms_per_stream": [
+   44761.5,
+   48125.4
+  ],
+  "prefill_tok_s_per_stream": [
+   5854.4,
+   5445.2
+  ],
+  "decode_tok_s": [
+   231.9,
+   240.8
+  ],
+  "ttft_s": [
+   44.828,
+   94.081
+  ],
+  "agg_tok_s": 5.4,
+  "wall_s": 95.27,
+  "stream_wall_s": [
+   95.27,
+   46.02
+  ],
+  "solo_denominator_agg_tok_s": 5.6,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=262144 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.964,
+  "serial_same_n_agg_tok_s": 5.5,
+  "ratio_vs_same_version_serial_same_n": 0.982,
+  "vram_free_mib": 2114,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    192,
+    162
+   ],
+   [
+    187,
+    164
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "身份修正：--batch 1 时 --batch-mtp 被引擎自述关闭（WARNING: --batch-mtp is off: it needs --batch 2 or more），本臂 drafts 仍非零（单流 MTP 在跑）→ 它是「批量槽位通道 + 串行 MTP」控制组，不能当批量 MTP 臂读；同版同流数比 0.982 的基线臂 = S",
+  "group_agg_median": 5.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.982,
+  "ratio_group_median_note": "分组中位比：本臂 tier=262144 n=2 聚合中位 5.4 ÷ 同版基线臂 S 同档同流数聚合中位 5.5"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   794.8
+  ],
+  "prefill_tok_s_per_stream": [
+   2612.0
+  ],
+  "decode_tok_s": [
+   241.9
+  ],
+  "ttft_s": [
+   0.803
+  ],
+  "agg_tok_s": 137.9,
+  "wall_s": 1.86,
+  "stream_wall_s": [
+   1.86
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.722,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   0.99
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    190,
+    170
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身",
+  "group_agg_median": 146.9,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.769,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 146.9 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   451.0
+  ],
+  "prefill_tok_s_per_stream": [
+   4543.2
+  ],
+  "decode_tok_s": [
+   215.4
+  ],
+  "ttft_s": [
+   0.459
+  ],
+  "agg_tok_s": 155.9,
+  "wall_s": 1.64,
+  "stream_wall_s": [
+   1.64
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.816,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   0.997
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    188,
+    153
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身",
+  "group_agg_median": 146.9,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.769,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 146.9 ÷ 同版基线臂 S 同档同流数聚合中位 191.1"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   452.2,
+   459.3
+  ],
+  "prefill_tok_s_per_stream": [
+   4531.2,
+   4461.1
+  ],
+  "decode_tok_s": [
+   118.4,
+   153.3
+  ],
+  "ttft_s": [
+   0.461,
+   0.971
+  ],
+  "agg_tok_s": 192.1,
+  "wall_s": 2.67,
+  "stream_wall_s": [
+   2.67,
+   2.65
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.005,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.026,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   0.997
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    134,
+    120
+   ],
+   [
+    135,
+    120
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身；同版同流数比 1.026 的基线臂 = S",
+  "group_agg_median": 193.1,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.032,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 193.1 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   445.7,
+   462.9
+  ],
+  "prefill_tok_s_per_stream": [
+   4592.8,
+   4422.1
+  ],
+  "decode_tok_s": [
+   118.4,
+   153.2
+  ],
+  "ttft_s": [
+   0.454,
+   0.955
+  ],
+  "agg_tok_s": 194.1,
+  "wall_s": 2.64,
+  "stream_wall_s": [
+   2.64,
+   2.63
+  ],
+  "solo_denominator_agg_tok_s": 191.1,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.016,
+  "serial_same_n_agg_tok_s": 187.2,
+  "ratio_vs_same_version_serial_same_n": 1.037,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   0.997
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    133,
+    121
+   ],
+   [
+    133,
+    122
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身；同版同流数比 1.037 的基线臂 = S",
+  "group_agg_median": 193.1,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.032,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 193.1 ÷ 同版基线臂 S 同档同流数聚合中位 187.2"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16164,
+   16164
+  ],
+  "engine_prompt_ms_per_stream": [
+   2701.4,
+   2734.4
+  ],
+  "prefill_tok_s_per_stream": [
+   5983.6,
+   5911.4
+  ],
+  "decode_tok_s": [
+   54.9,
+   149.8
+  ],
+  "ttft_s": [
+   2.713,
+   5.686
+  ],
+  "agg_tok_s": 67.2,
+  "wall_s": 7.61,
+  "stream_wall_s": [
+   7.61,
+   7.6
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.948,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 0.973,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    134,
+    120
+   ],
+   [
+    135,
+    120
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身；同版同流数比 0.973 的基线臂 = S",
+  "group_agg_median": 68.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.99,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.4 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   16384,
+   16384
+  ],
+  "engine_prompt_ms_per_stream": [
+   2765.4,
+   2767.6
+  ],
+  "prefill_tok_s_per_stream": [
+   5924.6,
+   5919.9
+  ],
+  "decode_tok_s": [
+   56.7,
+   149.4
+  ],
+  "ttft_s": [
+   2.776,
+   5.605
+  ],
+  "agg_tok_s": 69.6,
+  "wall_s": 7.36,
+  "stream_wall_s": [
+   7.36,
+   7.33
+  ],
+  "solo_denominator_agg_tok_s": 70.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=16384 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.982,
+  "serial_same_n_agg_tok_s": 69.1,
+  "ratio_vs_same_version_serial_same_n": 1.007,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    133,
+    121
+   ],
+   [
+    135,
+    120
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身；同版同流数比 1.007 的基线臂 = S",
+  "group_agg_median": 68.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.99,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=2 聚合中位 68.4 ÷ 同版基线臂 S 同档同流数聚合中位 69.1"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   65432,
+   65432
+  ],
+  "engine_prompt_ms_per_stream": [
+   11538.9,
+   14210.3
+  ],
+  "prefill_tok_s_per_stream": [
+   5670.6,
+   4604.5
+  ],
+  "decode_tok_s": [
+   17.4,
+   198.4
+  ],
+  "ttft_s": [
+   11.56,
+   26.127
+  ],
+  "agg_tok_s": 18.3,
+  "wall_s": 27.94,
+  "stream_wall_s": [
+   27.94,
+   26.64
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.836,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.828,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    136,
+    115
+   ],
+   [
+    156,
+    133
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身；同版同流数比 0.828 的基线臂 = S",
+  "group_agg_median": 18.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.833,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 18.4 ÷ 同版基线臂 S 同档同流数聚合中位 22.1"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   65533,
+   65533
+  ],
+  "engine_prompt_ms_per_stream": [
+   11712.0,
+   14204.3
+  ],
+  "prefill_tok_s_per_stream": [
+   5595.4,
+   4613.6
+  ],
+  "decode_tok_s": [
+   17.5,
+   210.1
+  ],
+  "ttft_s": [
+   11.735,
+   26.043
+  ],
+  "agg_tok_s": 18.5,
+  "wall_s": 27.62,
+  "stream_wall_s": [
+   26.43,
+   27.62
+  ],
+  "solo_denominator_agg_tok_s": 21.9,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.845,
+  "serial_same_n_agg_tok_s": 22.1,
+  "ratio_vs_same_version_serial_same_n": 0.837,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   0.999
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    136,
+    118
+   ],
+   [
+    165,
+    142
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身；同版同流数比 0.837 的基线臂 = S",
+  "group_agg_median": 18.4,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.833,
+  "ratio_group_median_note": "分组中位比：本臂 tier=65536 n=2 聚合中位 18.4 ÷ 同版基线臂 S 同档同流数聚合中位 22.1"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 262144,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   262053,
+   262053
+  ],
+  "engine_prompt_ms_per_stream": [
+   51931.1,
+   56025.7
+  ],
+  "prefill_tok_s_per_stream": [
+   5046.2,
+   4677.4
+  ],
+  "decode_tok_s": [
+   16.6,
+   199.8
+  ],
+  "ttft_s": [
+   52.001,
+   109.332
+  ],
+  "agg_tok_s": 4.5,
+  "wall_s": 112.66,
+  "stream_wall_s": [
+   112.66,
+   68.82
+  ],
+  "solo_denominator_agg_tok_s": 5.6,
+  "solo_denominator_note": "分母 = 同版本 S 臂 tier=262144 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.804,
+  "serial_same_n_agg_tok_s": 5.5,
+  "ratio_vs_same_version_serial_same_n": 0.818,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    136,
+    118
+   ],
+   [
+    189,
+    157
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身；同版同流数比 0.818 的基线臂 = S",
+  "group_agg_median": 4.5,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.818,
+  "ratio_group_median_note": "分组中位比：本臂 tier=262144 n=2 聚合中位 4.5 ÷ 同版基线臂 S 同档同流数聚合中位 5.5"
+ },
+ {
+  "arm": "B2",
+  "arm_label": "老线·--batch 2 + --batch-mtp + 512K 槽（附带手工减专家）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 400000,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 256,
+  "output_tokens_per_stream": [
+   256,
+   256
+  ],
+  "config_fingerprint": "kv-resident 32832、expert-cache 配置写 9860（日志实测槽数 9784）、--batch 2、--batch-context 524288、--batch-mtp 生效、vision=CPU、reserve 512 MiB、端口 8095",
+  "prompt_tokens": [
+   399981,
+   399981
+  ],
+  "engine_prompt_ms_per_stream": [
+   77122.5,
+   80289.1
+  ],
+  "prefill_tok_s_per_stream": [
+   5186.3,
+   4981.8
+  ],
+  "decode_tok_s": [
+   18.6,
+   191.9
+  ],
+  "ttft_s": [
+   77.22,
+   158.596
+  ],
+  "agg_tok_s": 3.2,
+  "wall_s": 161.42,
+  "stream_wall_s": [
+   92.22,
+   161.42
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（S 臂 tier=400000 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 324,
+  "expert_slots": 9784,
+  "hit_rate": [
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    135,
+    119
+   ],
+   [
+    199,
+    154
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "该臂附带第二个改动（手工减专家）：配置写 9860、日志实测 9784。64K/256K/400K 的 17 tok/s 级 decode 判死已作废：元凶是专家被减后走 CPU 路由（日志 routed entries CPU 32.3%/42.1%），不是长槽流式本身",
+  "group_agg_median": 3.2
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   2077
+  ],
+  "engine_prompt_ms_per_stream": [
+   1110.5
+  ],
+  "prefill_tok_s_per_stream": [
+   1870.3
+  ],
+  "decode_tok_s": [
+   232.5
+  ],
+  "ttft_s": [
+   0.834
+  ],
+  "agg_tok_s": 187.9,
+  "wall_s": 5.45,
+  "stream_wall_s": [
+   5.45
+  ],
+  "solo_denominator_agg_tok_s": 199.35,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.943,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    740,
+    568
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 199.35
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   2050
+  ],
+  "engine_prompt_ms_per_stream": [
+   770.3
+  ],
+  "prefill_tok_s_per_stream": [
+   2661.3
+  ],
+  "decode_tok_s": [
+   247.4
+  ],
+  "ttft_s": [
+   0.496
+  ],
+  "agg_tok_s": 210.8,
+  "wall_s": 4.86,
+  "stream_wall_s": [
+   4.86
+  ],
+  "solo_denominator_agg_tok_s": 199.35,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.057,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    736,
+    599
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 199.35
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   786.9,
+   794.3
+  ],
+  "prefill_tok_s_per_stream": [
+   2601.3,
+   2577.1
+  ],
+  "decode_tok_s": [
+   153.2,
+   141.4
+  ],
+  "ttft_s": [
+   0.505,
+   1.049
+  ],
+  "agg_tok_s": 259.9,
+  "wall_s": 7.88,
+  "stream_wall_s": [
+   7.76,
+   7.88
+  ],
+  "solo_denominator_agg_tok_s": 199.35,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.304,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    296,
+    197
+   ],
+   [
+    290,
+    203
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 267.65
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   2048,
+   2048
+  ],
+  "engine_prompt_ms_per_stream": [
+   541.7,
+   808.8
+  ],
+  "prefill_tok_s_per_stream": [
+   3780.7,
+   2532.1
+  ],
+  "decode_tok_s": [
+   143.0,
+   156.3
+  ],
+  "ttft_s": [
+   0.494,
+   1.037
+  ],
+  "agg_tok_s": 275.4,
+  "wall_s": 7.44,
+  "stream_wall_s": [
+   7.43,
+   7.39
+  ],
+  "solo_denominator_agg_tok_s": 199.35,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.381,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    288,
+    205
+   ],
+   [
+    290,
+    203
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 267.65
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 3,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   2048,
+   2048,
+   2048
+  ],
+  "engine_prompt_ms_per_stream": [
+   782.9,
+   804.0,
+   778.1
+  ],
+  "prefill_tok_s_per_stream": [
+   2615.9,
+   2547.3,
+   2632.1
+  ],
+  "decode_tok_s": [
+   139.6,
+   147.0,
+   158.1
+  ],
+  "ttft_s": [
+   0.493,
+   1.032,
+   4.363
+  ],
+  "agg_tok_s": 261.6,
+  "wall_s": 11.74,
+  "stream_wall_s": [
+   8.29,
+   11.74,
+   11.3
+  ],
+  "solo_denominator_agg_tok_s": 199.35,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.312,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    291,
+    202
+   ],
+   [
+    279,
+    214
+   ],
+   [
+    61,
+    38
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 261.6
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   2048,
+   2048,
+   2048,
+   2048
+  ],
+  "engine_prompt_ms_per_stream": [
+   774.4,
+   805.3,
+   789.3,
+   783.3
+  ],
+  "prefill_tok_s_per_stream": [
+   2644.6,
+   2543.2,
+   2594.7,
+   2614.6
+  ],
+  "decode_tok_s": [
+   141.7,
+   148.5,
+   149.5,
+   162.2
+  ],
+  "ttft_s": [
+   0.495,
+   1.041,
+   4.436,
+   4.947
+  ],
+  "agg_tok_s": 265.6,
+  "wall_s": 15.42,
+  "stream_wall_s": [
+   12.05,
+   15.42,
+   11.41,
+   15.03
+  ],
+  "solo_denominator_agg_tok_s": 199.35,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.332,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    293,
+    200
+   ],
+   [
+    279,
+    214
+   ],
+   [
+    276,
+    217
+   ],
+   [
+    48,
+    28
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 265.8
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   2048,
+   2048,
+   2048,
+   2048
+  ],
+  "engine_prompt_ms_per_stream": [
+   780.1,
+   802.1,
+   776.6,
+   787.8
+  ],
+  "prefill_tok_s_per_stream": [
+   2625.3,
+   2553.3,
+   2637.1,
+   2599.6
+  ],
+  "decode_tok_s": [
+   148.4,
+   147.4,
+   144.4,
+   162.1
+  ],
+  "ttft_s": [
+   0.498,
+   1.038,
+   4.462,
+   5.108
+  ],
+  "agg_tok_s": 266.0,
+  "wall_s": 15.4,
+  "stream_wall_s": [
+   15.21,
+   12.02,
+   15.4,
+   11.48
+  ],
+  "solo_denominator_agg_tok_s": 199.35,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.334,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    281,
+    212
+   ],
+   [
+    283,
+    210
+   ],
+   [
+    290,
+    203
+   ],
+   [
+    23,
+    16
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 265.8
+ },
+ {
+  "arm": "A2d",
+  "arm_label": "老线·A2 同配置 + decode-heavy 计划（长输出 1024 tok）",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 512,
+  "output_tokens_per_stream": [
+   512,
+   512,
+   512,
+   512
+  ],
+  "config_fingerprint": "同 A2（复用 cfg/A2.json）：kv-resident 32832、expert-cache 10240、--batch 2、--batch-context 32832、--batch-mtp、vision=CPU；只换请求计划为长输出",
+  "prompt_tokens": [
+   16158,
+   16158,
+   16158,
+   16158
+  ],
+  "engine_prompt_ms_per_stream": [
+   2807.4,
+   2854.5,
+   2839.1,
+   2845.1
+  ],
+  "prefill_tok_s_per_stream": [
+   5755.5,
+   5660.5,
+   5691.2,
+   5679.2
+  ],
+  "decode_tok_s": [
+   58.2,
+   168.5,
+   85.3,
+   165.1
+  ],
+  "ttft_s": [
+   2.818,
+   5.71,
+   11.606,
+   14.489
+  ],
+  "agg_tok_s": 116.0,
+  "wall_s": 17.65,
+  "stream_wall_s": [
+   11.66,
+   17.65,
+   8.79,
+   17.64
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（A2d 臂 tier=16384 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1032,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    280,
+    230
+   ],
+   [
+    278,
+    233
+   ],
+   [
+    285,
+    226
+   ],
+   [
+    281,
+    230
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 116.0
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   1068.4
+  ],
+  "prefill_tok_s_per_stream": [
+   1943.1
+  ],
+  "decode_tok_s": [
+   201.9
+  ],
+  "ttft_s": [
+   0.784
+  ],
+  "agg_tok_s": 168.0,
+  "wall_s": 6.1,
+  "stream_wall_s": [
+   6.09
+  ],
+  "solo_denominator_agg_tok_s": 175.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.957,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   0.998
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    735,
+    574
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 175.6
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   737.4
+  ],
+  "prefill_tok_s_per_stream": [
+   2778.7
+  ],
+  "decode_tok_s": [
+   209.0
+  ],
+  "ttft_s": [
+   0.453
+  ],
+  "agg_tok_s": 183.2,
+  "wall_s": 5.59,
+  "stream_wall_s": [
+   5.59
+  ],
+  "solo_denominator_agg_tok_s": 175.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.043,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   0.999
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    762,
+    591
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 175.6
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   751.8,
+   750.7
+  ],
+  "prefill_tok_s_per_stream": [
+   2725.5,
+   2729.5
+  ],
+  "decode_tok_s": [
+   139.1,
+   126.5
+  ],
+  "ttft_s": [
+   0.455,
+   0.954
+  ],
+  "agg_tok_s": 241.5,
+  "wall_s": 8.48,
+  "stream_wall_s": [
+   8.43,
+   8.48
+  ],
+  "solo_denominator_agg_tok_s": 175.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.375,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    286,
+    207
+   ],
+   [
+    287,
+    206
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 240.95
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   755.9,
+   772.6
+  ],
+  "prefill_tok_s_per_stream": [
+   2708.0,
+   2649.5
+  ],
+  "decode_tok_s": [
+   138.6,
+   126.1
+  ],
+  "ttft_s": [
+   0.453,
+   0.963
+  ],
+  "agg_tok_s": 240.4,
+  "wall_s": 8.52,
+  "stream_wall_s": [
+   8.52,
+   8.52
+  ],
+  "solo_denominator_agg_tok_s": 175.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.369,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    286,
+    207
+   ],
+   [
+    288,
+    205
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 240.95
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 3,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   2049,
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   742.6,
+   770.3,
+   769.9
+  ],
+  "prefill_tok_s_per_stream": [
+   2759.2,
+   2660.0,
+   2661.4
+  ],
+  "decode_tok_s": [
+   91.3,
+   106.0,
+   96.1
+  ],
+  "ttft_s": [
+   0.452,
+   0.951,
+   1.443
+  ],
+  "agg_tok_s": 270.2,
+  "wall_s": 11.37,
+  "stream_wall_s": [
+   11.26,
+   11.37,
+   11.28
+  ],
+  "solo_denominator_agg_tok_s": 175.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.539,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    288,
+    205
+   ],
+   [
+    281,
+    212
+   ],
+   [
+    294,
+    199
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 270.2
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   2047,
+   2047,
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   496.4,
+   541.9,
+   800.9,
+   577.0
+  ],
+  "prefill_tok_s_per_stream": [
+   4123.7,
+   3777.4,
+   2555.9,
+   3547.7
+  ],
+  "decode_tok_s": [
+   102.5,
+   93.0,
+   96.3,
+   101.0
+  ],
+  "ttft_s": [
+   0.449,
+   0.958,
+   1.503,
+   2.045
+  ],
+  "agg_tok_s": 334.5,
+  "wall_s": 12.25,
+  "stream_wall_s": [
+   12.25,
+   12.0,
+   11.98,
+   12.13
+  ],
+  "solo_denominator_agg_tok_s": 175.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.905,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    277,
+    216
+   ],
+   [
+    283,
+    210
+   ],
+   [
+    294,
+    199
+   ],
+   [
+    294,
+    199
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 329.45
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   2049,
+   2049,
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   507.5,
+   771.1,
+   773.9,
+   765.5
+  ],
+  "prefill_tok_s_per_stream": [
+   4037.4,
+   2657.2,
+   2647.6,
+   2676.7
+  ],
+  "decode_tok_s": [
+   90.8,
+   95.7,
+   87.6,
+   100.6
+  ],
+  "ttft_s": [
+   0.455,
+   0.951,
+   1.447,
+   1.942
+  ],
+  "agg_tok_s": 324.4,
+  "wall_s": 12.63,
+  "stream_wall_s": [
+   12.5,
+   12.47,
+   12.63,
+   12.44
+  ],
+  "solo_denominator_agg_tok_s": 175.6,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.847,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    283,
+    210
+   ],
+   [
+    286,
+    207
+   ],
+   [
+    290,
+    203
+   ],
+   [
+    296,
+    197
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 329.45
+ },
+ {
+  "arm": "C4",
+  "arm_label": "老线·--batch 4 + --batch-mtp + 32K 槽",
+  "engine_line": "老线（生产 8080 二进制内嵌 stamp f37edc6a，v2.0.2 的祖先）",
+  "tier": 16384,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 512,
+  "output_tokens_per_stream": [
+   512,
+   512,
+   512,
+   512
+  ],
+  "config_fingerprint": "由 cfg/A2.json 改出：--batch 4、expert-cache 10210（引擎自压后日志实测 10052 槽）、--batch-context 32832、--batch-mtp、kv-resident 32832、vision=CPU",
+  "prompt_tokens": [
+   16157,
+   16157,
+   16157,
+   16157
+  ],
+  "engine_prompt_ms_per_stream": [
+   2699.0,
+   2750.8,
+   2759.8,
+   2747.6
+  ],
+  "prefill_tok_s_per_stream": [
+   5986.3,
+   5873.6,
+   5854.4,
+   5880.4
+  ],
+  "decode_tok_s": [
+   38.9,
+   49.6,
+   67.3,
+   107.5
+  ],
+  "ttft_s": [
+   2.711,
+   5.501,
+   8.298,
+   11.084
+  ],
+  "agg_tok_s": 128.4,
+  "wall_s": 15.95,
+  "stream_wall_s": [
+   15.91,
+   15.9,
+   15.95,
+   15.86
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（C4 臂 tier=16384 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 312,
+  "expert_slots": 10052,
+  "hit_rate": [
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    282,
+    228
+   ],
+   [
+    278,
+    233
+   ],
+   [
+    284,
+    227
+   ],
+   [
+    278,
+    233
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "note": "expert-cache 配 10210，引擎自压到实测 10052 槽（exit 75 协商后重启生效）",
+  "group_agg_median": 128.4
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   793.5
+  ],
+  "prefill_tok_s_per_stream": [
+   2616.3
+  ],
+  "decode_tok_s": [
+   231.0
+  ],
+  "ttft_s": [
+   0.764
+  ],
+  "agg_tok_s": 198.6,
+  "wall_s": 5.16,
+  "stream_wall_s": [
+   5.16
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.979,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    738,
+    558
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 202.95
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   689.9
+  ],
+  "prefill_tok_s_per_stream": [
+   2970.0
+  ],
+  "decode_tok_s": [
+   237.6
+  ],
+  "ttft_s": [
+   0.456
+  ],
+  "agg_tok_s": 207.3,
+  "wall_s": 4.94,
+  "stream_wall_s": [
+   4.94
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.021,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    754,
+    573
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 202.95
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   481.9,
+   690.9
+  ],
+  "prefill_tok_s_per_stream": [
+   4251.9,
+   2965.7
+  ],
+  "decode_tok_s": [
+   253.1,
+   247.7
+  ],
+  "ttft_s": [
+   0.451,
+   4.919
+  ],
+  "agg_tok_s": 221.9,
+  "wall_s": 9.23,
+  "stream_wall_s": [
+   9.23,
+   4.47
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.093,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    742,
+    603
+   ],
+   [
+    762,
+    593
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 215.9
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   693.2,
+   690.7
+  ],
+  "prefill_tok_s_per_stream": [
+   2953.0,
+   2963.7
+  ],
+  "decode_tok_s": [
+   241.8,
+   241.9
+  ],
+  "ttft_s": [
+   0.457,
+   5.347
+  ],
+  "agg_tok_s": 209.9,
+  "wall_s": 9.76,
+  "stream_wall_s": [
+   9.76,
+   4.9
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.034,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    763,
+    585
+   ],
+   [
+    754,
+    583
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 215.9
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 3,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   2049,
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   692.4,
+   697.0,
+   699.5
+  ],
+  "prefill_tok_s_per_stream": [
+   2959.3,
+   2939.7,
+   2929.2
+  ],
+  "decode_tok_s": [
+   251.9,
+   254.5,
+   249.8
+  ],
+  "ttft_s": [
+   0.456,
+   5.159,
+   9.831
+  ],
+  "agg_tok_s": 217.3,
+  "wall_s": 14.14,
+  "stream_wall_s": [
+   9.37,
+   14.14,
+   4.7
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.071,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    731,
+    602
+   ],
+   [
+    746,
+    610
+   ],
+   [
+    766,
+    601
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 217.3
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   2047,
+   2047,
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   483.4,
+   494.9,
+   498.0,
+   494.2
+  ],
+  "prefill_tok_s_per_stream": [
+   4234.6,
+   4136.2,
+   4110.4,
+   4142.0
+  ],
+  "decode_tok_s": [
+   254.3,
+   242.0,
+   255.2,
+   246.1
+  ],
+  "ttft_s": [
+   0.452,
+   4.905,
+   9.559,
+   14.001
+  ],
+  "agg_tok_s": 225.8,
+  "wall_s": 18.14,
+  "stream_wall_s": [
+   9.1,
+   13.55,
+   18.14,
+   4.45
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.113,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    761,
+    609
+   ],
+   [
+    731,
+    579
+   ],
+   [
+    744,
+    609
+   ],
+   [
+    753,
+    590
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 219.9
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   2049,
+   2049,
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   693.4,
+   492.6,
+   495.4,
+   705.2
+  ],
+  "prefill_tok_s_per_stream": [
+   2955.0,
+   4159.6,
+   4136.1,
+   2905.6
+  ],
+  "decode_tok_s": [
+   238.9,
+   238.3,
+   249.1,
+   238.5
+  ],
+  "ttft_s": [
+   0.454,
+   5.393,
+   10.115,
+   14.647
+  ],
+  "agg_tok_s": 214.0,
+  "wall_s": 19.14,
+  "stream_wall_s": [
+   9.66,
+   4.94,
+   14.19,
+   19.14
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.054,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    749,
+    577
+   ],
+   [
+    731,
+    571
+   ],
+   [
+    740,
+    594
+   ],
+   [
+    762,
+    577
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 219.9
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 16384,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 512,
+  "output_tokens_per_stream": [
+   512,
+   512,
+   512,
+   512
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   16157,
+   16157,
+   16157,
+   16157
+  ],
+  "engine_prompt_ms_per_stream": [
+   2705.2,
+   2743.0,
+   2747.3,
+   2748.0
+  ],
+  "prefill_tok_s_per_stream": [
+   5972.6,
+   5890.3,
+   5881.0,
+   5879.5
+  ],
+  "decode_tok_s": [
+   280.9,
+   254.6,
+   249.9,
+   253.1
+  ],
+  "ttft_s": [
+   2.716,
+   7.282,
+   12.044,
+   16.844
+  ],
+  "agg_tok_s": 108.4,
+  "wall_s": 18.89,
+  "stream_wall_s": [
+   14.12,
+   18.89,
+   9.32,
+   4.56
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（V0 臂 tier=16384 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    388,
+    338
+   ],
+   [
+    374,
+    312
+   ],
+   [
+    372,
+    308
+   ],
+   [
+    373,
+    312
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 108.4
+ },
+ {
+  "arm": "V0",
+  "arm_label": "v2.1.0·单路无 batch（同版分母臂）",
+  "engine_line": "v2.1.0",
+  "tier": 65536,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 新二进制 + 同测试窗基线：无 batch、vision=CPU、expert-cache 10240（日志实测 10240 槽）、端口 8095；实测 free 2294 MiB",
+  "prompt_tokens": [
+   65467
+  ],
+  "engine_prompt_ms_per_stream": [
+   10868.1
+  ],
+  "prefill_tok_s_per_stream": [
+   6023.8
+  ],
+  "decode_tok_s": [
+   208.4
+  ],
+  "ttft_s": [
+   10.848
+  ],
+  "agg_tok_s": 65.1,
+  "wall_s": 15.74,
+  "stream_wall_s": [
+   15.74
+  ],
+  "solo_denominator_agg_tok_s": 65.1,
+  "solo_denominator_note": "分母 = 同版本 同臂 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.0,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 2294,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    744,
+    535
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 65.1
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   2076
+  ],
+  "engine_prompt_ms_per_stream": [
+   1103.8
+  ],
+  "prefill_tok_s_per_stream": [
+   1880.8
+  ],
+  "decode_tok_s": [
+   229.5
+  ],
+  "ttft_s": [
+   0.834
+  ],
+  "agg_tok_s": 185.8,
+  "wall_s": 5.51,
+  "stream_wall_s": [
+   5.51
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.915,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    718,
+    550
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 195.85,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.965,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 195.85 ÷ 同版基线臂 V0 同档同流数聚合中位 202.95"
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 1,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   773.2
+  ],
+  "prefill_tok_s_per_stream": [
+   2650.0
+  ],
+  "decode_tok_s": [
+   241.2
+  ],
+  "ttft_s": [
+   0.503
+  ],
+  "agg_tok_s": 205.9,
+  "wall_s": 4.97,
+  "stream_wall_s": [
+   4.97
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.015,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    759,
+    582
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 195.85,
+  "ratio_group_median_vs_same_version_serial_same_n": 0.965,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=1 聚合中位 195.85 ÷ 同版基线臂 V0 同档同流数聚合中位 202.95"
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   772.6,
+   795.7
+  ],
+  "prefill_tok_s_per_stream": [
+   2652.1,
+   2575.1
+  ],
+  "decode_tok_s": [
+   143.1,
+   164.0
+  ],
+  "ttft_s": [
+   0.498,
+   1.044
+  ],
+  "agg_tok_s": 267.3,
+  "wall_s": 7.66,
+  "stream_wall_s": [
+   7.59,
+   7.66
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.317,
+  "serial_same_n_agg_tok_s": 215.9,
+  "ratio_vs_same_version_serial_same_n": 1.238,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    299,
+    194
+   ],
+   [
+    284,
+    209
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 277.15,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.284,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 277.15 ÷ 同版基线臂 V0 同档同流数聚合中位 215.9",
+  "note": "同版同流数比 1.238 的基线臂 = V0"
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 2,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   543.2,
+   571.4
+  ],
+  "prefill_tok_s_per_stream": [
+   3768.4,
+   3582.4
+  ],
+  "decode_tok_s": [
+   160.3,
+   160.3
+  ],
+  "ttft_s": [
+   0.497,
+   1.04
+  ],
+  "agg_tok_s": 287.0,
+  "wall_s": 7.14,
+  "stream_wall_s": [
+   7.14,
+   7.0
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.414,
+  "serial_same_n_agg_tok_s": 215.9,
+  "ratio_vs_same_version_serial_same_n": 1.329,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    283,
+    210
+   ],
+   [
+    293,
+    200
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 277.15,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.284,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=2 聚合中位 277.15 ÷ 同版基线臂 V0 同档同流数聚合中位 215.9",
+  "note": "同版同流数比 1.329 的基线臂 = V0"
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 3,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   2049,
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   776.1,
+   806.9,
+   781.2
+  ],
+  "prefill_tok_s_per_stream": [
+   2640.1,
+   2539.3,
+   2622.9
+  ],
+  "decode_tok_s": [
+   148.6,
+   146.4,
+   168.5
+  ],
+  "ttft_s": [
+   0.497,
+   1.043,
+   4.381
+  ],
+  "agg_tok_s": 267.9,
+  "wall_s": 11.47,
+  "stream_wall_s": [
+   11.22,
+   8.21,
+   11.47
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.32,
+  "serial_same_n_agg_tok_s": 217.3,
+  "ratio_vs_same_version_serial_same_n": 1.233,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    285,
+    208
+   ],
+   [
+    287,
+    206
+   ],
+   [
+    26,
+    16
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 267.9,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.233,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=3 聚合中位 267.9 ÷ 同版基线臂 V0 同档同流数聚合中位 217.3",
+  "note": "同版同流数比 1.233 的基线臂 = V0"
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   2047,
+   2047,
+   2047,
+   2047
+  ],
+  "engine_prompt_ms_per_stream": [
+   775.6,
+   774.1,
+   786.5,
+   776.0
+  ],
+  "prefill_tok_s_per_stream": [
+   2639.2,
+   2644.4,
+   2602.7,
+   2637.9
+  ],
+  "decode_tok_s": [
+   147.5,
+   149.2,
+   150.0,
+   162.5
+  ],
+  "ttft_s": [
+   0.503,
+   1.023,
+   4.323,
+   4.95
+  ],
+  "agg_tok_s": 271.7,
+  "wall_s": 15.08,
+  "stream_wall_s": [
+   11.74,
+   15.08,
+   11.35,
+   14.95
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.339,
+  "serial_same_n_agg_tok_s": 219.9,
+  "ratio_vs_same_version_serial_same_n": 1.236,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    290,
+    203
+   ],
+   [
+    286,
+    207
+   ],
+   [
+    285,
+    208
+   ],
+   [
+    293,
+    200
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 270.6,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.231,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=4 聚合中位 270.6 ÷ 同版基线臂 V0 同档同流数聚合中位 219.9",
+  "note": "同版同流数比 1.236 的基线臂 = V0"
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 2048,
+  "n": 4,
+  "rep": "r1",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024,
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   2049,
+   2049,
+   2049,
+   2049
+  ],
+  "engine_prompt_ms_per_stream": [
+   778.9,
+   795.8,
+   792.0,
+   774.7
+  ],
+  "prefill_tok_s_per_stream": [
+   2630.6,
+   2574.8,
+   2587.1,
+   2644.9
+  ],
+  "decode_tok_s": [
+   146.5,
+   148.5,
+   148.7,
+   164.2
+  ],
+  "ttft_s": [
+   0.498,
+   1.04,
+   4.414,
+   5.053
+  ],
+  "agg_tok_s": 269.5,
+  "wall_s": 15.2,
+  "stream_wall_s": [
+   15.2,
+   11.49,
+   11.89,
+   15.12
+  ],
+  "solo_denominator_agg_tok_s": 202.95,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=2048 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 1.328,
+  "serial_same_n_agg_tok_s": 219.9,
+  "ratio_vs_same_version_serial_same_n": 1.226,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    291,
+    202
+   ],
+   [
+    286,
+    207
+   ],
+   [
+    288,
+    205
+   ],
+   [
+    289,
+    204
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 270.6,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.231,
+  "ratio_group_median_note": "分组中位比：本臂 tier=2048 n=4 聚合中位 270.6 ÷ 同版基线臂 V0 同档同流数聚合中位 219.9",
+  "note": "同版同流数比 1.226 的基线臂 = V0"
+ },
+ {
+  "arm": "D2",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 32K 槽",
+  "engine_line": "v2.1.0",
+  "tier": 16384,
+  "n": 4,
+  "rep": "r0",
+  "output_caliber_tok": 512,
+  "output_tokens_per_stream": [
+   512,
+   512,
+   512,
+   512
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 32K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 1210 MiB（预登记闸门「≥1500 才加测加宽环臂」未过）",
+  "prompt_tokens": [
+   16157,
+   16157,
+   16157,
+   16157
+  ],
+  "engine_prompt_ms_per_stream": [
+   2780.4,
+   2833.4,
+   2836.8,
+   2835.8
+  ],
+  "prefill_tok_s_per_stream": [
+   5811.0,
+   5702.3,
+   5695.5,
+   5697.5
+  ],
+  "decode_tok_s": [
+   58.9,
+   175.2,
+   87.3,
+   169.7
+  ],
+  "ttft_s": [
+   2.791,
+   5.66,
+   11.447,
+   14.341
+  ],
+  "agg_tok_s": 117.7,
+  "wall_s": 17.4,
+  "stream_wall_s": [
+   8.62,
+   11.52,
+   17.35,
+   17.4
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（V0 臂 tier=16384 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": 108.4,
+  "ratio_vs_same_version_serial_same_n": 1.086,
+  "vram_free_mib": 1210,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    277,
+    233
+   ],
+   [
+    272,
+    239
+   ],
+   [
+    278,
+    233
+   ],
+   [
+    280,
+    231
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 117.7,
+  "ratio_group_median_vs_same_version_serial_same_n": 1.086,
+  "ratio_group_median_note": "分组中位比：本臂 tier=16384 n=4 聚合中位 117.7 ÷ 同版基线臂 V0 同档同流数聚合中位 108.4",
+  "note": "同版同流数比 1.086 的基线臂 = V0"
+ },
+ {
+  "arm": "L2S",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 256K 槽（长槽臂）",
+  "engine_line": "v2.1.0",
+  "tier": 65536,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 256K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 530 MiB（最低 350）",
+  "prompt_tokens": [
+   65468,
+   65468
+  ],
+  "engine_prompt_ms_per_stream": [
+   12171.6,
+   14911.2
+  ],
+  "prefill_tok_s_per_stream": [
+   5378.8,
+   4390.5
+  ],
+  "decode_tok_s": [
+   115.2,
+   155.4
+  ],
+  "ttft_s": [
+   11.867,
+   26.379
+  ],
+  "agg_tok_s": 59.1,
+  "wall_s": 34.65,
+  "stream_wall_s": [
+   34.65,
+   33.23
+  ],
+  "solo_denominator_agg_tok_s": 65.1,
+  "solo_denominator_note": "分母 = 同版本 V0 臂 tier=65536 n=1 的聚合中位（同输出口径）",
+  "ratio_vs_same_version_solo": 0.908,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 530,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    288,
+    205
+   ],
+   [
+    162,
+    90
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 59.1
+ },
+ {
+  "arm": "L2S",
+  "arm_label": "v2.1.0·--batch 2 + --batch-mtp + 256K 槽（长槽臂）",
+  "engine_line": "v2.1.0",
+  "tier": 262144,
+  "n": 2,
+  "rep": "r0",
+  "output_caliber_tok": 1024,
+  "output_tokens_per_stream": [
+   1024,
+   1024
+  ],
+  "config_fingerprint": "v2.1.0 + --batch 2 + --batch-mtp + 256K 槽、vision=CPU、expert-cache 10240、端口 8095；实测 free 530 MiB（最低 350）",
+  "prompt_tokens": [
+   262041,
+   262041
+  ],
+  "engine_prompt_ms_per_stream": [
+   52909.8,
+   51627.1
+  ],
+  "prefill_tok_s_per_stream": [
+   4952.6,
+   5075.6
+  ],
+  "decode_tok_s": [
+   211.5,
+   212.9
+  ],
+  "ttft_s": [
+   51.569,
+   104.554
+  ],
+  "agg_tok_s": 17.9,
+  "wall_s": 114.29,
+  "stream_wall_s": [
+   111.04,
+   114.29
+  ],
+  "solo_denominator_agg_tok_s": null,
+  "solo_denominator_note": "缺同版本同口径 solo 实测（V0 臂 tier=262144 n=1 未跑）→ 该记录不给比值，不许借另一版本的分母",
+  "ratio_vs_same_version_solo": null,
+  "serial_same_n_agg_tok_s": null,
+  "ratio_vs_same_version_serial_same_n": null,
+  "vram_free_mib": 530,
+  "expert_slots": 10240,
+  "hit_rate": [
+   null,
+   null
+  ],
+  "drafts_accepted_over_drawn": [
+   [
+    771,
+    590
+   ],
+   [
+    763,
+    588
+   ]
+  ],
+  "errors": [],
+  "measured": true,
+  "group_agg_median": 17.9
+ }
+]

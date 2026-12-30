@@ -1,0 +1,68 @@
+{
+ "exe": "/srv/llm/strata-src/Strata-rdna3/build-q4lite/strata",
+ "args": [
+  "--pack",
+  "/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ad-uncensored-iq4_xs",
+  "--native",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/trunk40-AD-Uncensored-IQ4_XS.gguf",
+  "--native-dense-gguf",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/trunk40-AD-Uncensored-IQ4_XS.gguf",
+  "--ple-gguf",
+  "/srv/llm/uncensored-qwen4/Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf",
+  "--expert-profile",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/expert-profile-40x256.bin",
+  "--expert-cache",
+  "auto",
+  "--prefill",
+  "32768",
+  "--max-context",
+  "131072",
+  "--kv",
+  "int8",
+  "--kv-resident",
+  "4096",
+  "--vram-reserve-mib",
+  "16384",
+  "--mtp",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/mtp-rt-blk40",
+  "--spec",
+  "3",
+  "--spec-min-p",
+  "0.5",
+  "--conversation-cache-mib",
+  "8192",
+  "--conversation-cache-slots",
+  "4",
+  "--vision"
+ ],
+ "cwd": "/srv/llm/strata-src/Strata-rdna3",
+ "tokenizer": "/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ad-uncensored-iq4_xs/tokenizer",
+ "model_name": "qwen4-35b-a3b-ad-uncensored-iq4_xs",
+ "arch": "qwen4exp_q4_lite",
+ "log": "/srv/llm/strata-rdna3/engine-ad.log",
+ "lib_dirs": [
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_libraries_gfx110X_dgpu/lib",
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/lib",
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_core/lib"
+ ],
+ "port": 8081,
+ "host": "127.0.0.1",
+ "api_key": "<REDACTED_ENGINE_API_KEY>",
+ "drafting": "mtp",
+ "backend": "hip",
+ "gpu": [
+  0
+ ],
+ "env": {
+  "STRATA_NO_ARENA_THP": "1",
+  "GPU_MAX_HW_QUEUES": "6"
+ },
+ "vision": {
+  "exe": "/srv/llm/.local/share/strata/components/shapes/q4_lite/engine/0.1.93-linux-x86_64-hip-rx7900/strata-vision",
+  "mmproj": "/srv/llm/uncensored-qwen4/mmproj-BF16.gguf",
+  "model": "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/trunk40-AD-Uncensored-IQ4_XS.gguf",
+  "gpu": false,
+  "max_tokens": 1024,
+  "threads": 8
+ }
+}

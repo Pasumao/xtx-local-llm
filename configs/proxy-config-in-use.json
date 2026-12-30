@@ -1,0 +1,56 @@
+{
+  "listenHost": "0.0.0.0",
+  "listenPort": 8080,
+  "dataDir": "/srv/llm/fairshare-ai/data",
+  "upstream": {
+    "baseUrl": "http://127.0.0.1:8081/v1",
+    "apiKey": "<REDACTED_UPSTREAM_ENGINE_API_KEY>",
+    "apiKeyEnv": "",
+    "model": null
+  },
+  "clientKeys": {
+    "default": "<REDACTED_PROXY_CLIENT_KEY_default>",
+    "qodercli": "<REDACTED_PROXY_CLIENT_KEY_qodercli>",
+    "legacy": "<REDACTED_ENGINE_API_KEY>"
+  },
+  "clientPriorities": {},
+  "adminToken": "<REDACTED_PROXY_ADMIN_TOKEN>",
+  "admin": {
+    "protectStatus": true
+  },
+  "scheduler": {
+    "concurrency": 1,
+    "baseLevel": 2,
+    "maxLevel": 5,
+    "agingMs": 10000,
+    "shortPromptFirst": true,
+    "toolReturnBoost": true,
+    "toolWaitRememberMs": 300000,
+    "maxInflightPerSession": 1,
+    "maxQueueWaitMs": 180000,
+    "pause": false
+  },
+  "budget": {
+    "charsPerToken": 3,
+    "calibrate": true,
+    "reserveTokens": 16,
+    "maxContextTokens": null,
+    "outputCapTokens": null
+  },
+  "timeouts": {
+    "idleTimeoutMs": 300000
+  },
+  "identity": {
+    "headerNames": [
+      "x-proxy-session",
+      "x-aifs-session",
+      "x-agentos-session",
+      "x-deepseek-harness-session-id"
+    ],
+    "priorityHeader": "x-proxy-priority"
+  },
+  "audit": {
+    "enabled": true,
+    "maxEvents": 200
+  }
+}

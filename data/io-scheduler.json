@@ -1,0 +1,1107 @@
+[
+ {
+  "kind": "setup",
+  "component": "aifs（FairShare 调度代理）",
+  "version": "0.2.0",
+  "node": "v22.24.0",
+  "pid": 1965282,
+  "uptime_ms": 527514,
+  "rss_mib": 113.5,
+  "heap_used_mib": 21.1,
+  "concurrency_cap_C": 1,
+  "scheduler_config": {
+   "concurrency": 1,
+   "baseLevel": 2,
+   "maxLevel": 5,
+   "agingMs": 10000,
+   "shortPromptFirst": true,
+   "toolReturnBoost": true,
+   "toolWaitRememberMs": 300000,
+   "maxInflightPerSession": 0,
+   "maxQueueWaitMs": 120000,
+   "pause": false
+  },
+  "timeouts": {
+   "idleTimeoutMs": 180000
+  },
+  "budget": {
+   "charsPerToken": 3,
+   "calibrate": true,
+   "reserveTokens": 16,
+   "maxContextTokens": null,
+   "outputCapTokens": null
+  },
+  "identity_headers": {
+   "headerNames": [
+    "x-proxy-session",
+    "x-aifs-session",
+    "x-agentos-session",
+    "x-deepseek-harness-session-id"
+   ],
+   "priorityHeader": "x-proxy-priority"
+  },
+  "audit_max_events": 200,
+  "levels": {
+   "io": 5,
+   "default": 2,
+   "batch": 0
+  },
+  "level_evidence": "由 case_studies.nonTicketFirstTurns 的 base 值印证：W_code base 5、W_logs level 2、W_mat/W_docs base 0",
+  "aging_rule": "每等待 10 s 升 1 级（agingMs=10000，不抢占）",
+  "max_queue_wait_ms": 120000,
+  "rules": [
+   "tool-return 票据（toolReturnBoost=true，回票 baseLevel=5）",
+   "shortPromptFirst=true",
+   "非抢占",
+   "audit.ndjson 逐请求落盘",
+   "内存审计环（读取默认 50、audit.maxEvents=200）"
+  ],
+  "scenario": "6 个并发 Hermes agent worker（密集文件/终端 IO），共享 C=1 的单槽 Strata 引擎",
+  "engine": "Strata-rdna3（上游经 SSH 隧道 127.0.0.1:18094，模型 qwen4-35b-a3b-ud-iq4_xs）",
+  "worker_priority_map": {
+   "W_code": [
+    "io"
+   ],
+   "W_logs": [
+    "default"
+   ],
+   "W_csv": [
+    "default"
+   ],
+   "W_docs": [
+    "batch"
+   ],
+   "W_mat": [
+    "batch"
+   ],
+   "W_cfg": [
+    "io"
+   ]
+  },
+  "wall_seconds": 294.797,
+  "active_window_seconds": 273.741,
+  "measured": true
+ },
+ {
+  "kind": "setup",
+  "component": "压测前置设定（预注册原文摘录）",
+  "written_at": "2026-12-30 15:13:12",
+  "note": "Written while the 6-agent bench is still running, before final metrics/GT grading are computed.",
+  "setup": {
+   "agents": "6 isolated Hermes Agent v1.0.8 instances (HERMES_HOME isolated via junctions, original HERMES_HOME untouched), --reasoning low --max-turns 60 -t terminal,file",
+   "chain": "Hermes (Win local) -> 127.0.0.1:18093 (SSH tunnel) -> aifs v0.2.0 (Linux 127.0.0.1:18093, C=1, maxLevel=5, baseLevel=2, agingMs=10000, shortPromptFirst=true, toolReturnBoost=true, maxQueueWait=120000ms, idleTimeout=180000ms) -> upstream recorder 127.0.0.1:18094 -> Strata engine 127.0.0.1:8081 (production engine untouched, model qwen4-35b-a3b-ud-iq4_xs)",
+   "priorities": {
+    "W_code": "io (level 5)",
+    "W_cfg": "io (level 5)",
+    "W_logs": "default/normal (level 2)",
+    "W_csv": "default/normal (level 2)",
+    "W_docs": "batch (level 0)",
+    "W_mat": "batch (level 0)"
+   },
+   "groundTruth": "Precomputed exact integers/strings in results/ground_truth.json, outside agent workspaces."
+  },
+  "measured": true
+ },
+ {
+  "kind": "setup",
+  "component": "worker 清单（进程/优先级/收尾码）",
+  "workers": {
+   "W_code": {
+    "pid": 11656,
+    "priority": "io",
+    "exit_code": 0
+   },
+   "W_logs": {
+    "pid": 9736,
+    "priority": null,
+    "exit_code": 0
+   },
+   "W_csv": {
+    "pid": 20000,
+    "priority": null,
+    "exit_code": 0
+   },
+   "W_docs": {
+    "pid": 12636,
+    "priority": "batch",
+    "exit_code": 0
+   },
+   "W_mat": {
+    "pid": 12860,
+    "priority": "batch",
+    "exit_code": 0
+   },
+   "W_cfg": {
+    "pid": 18220,
+    "priority": "io",
+    "exit_code": 0
+   }
+  },
+  "note": "priority=null 表示未声明，落到 default（level 2）",
+  "measured": true
+ },
+ {
+  "kind": "queue_ms_distribution",
+  "group": "按优先级",
+  "by_priority": {
+   "batch": {
+    "n": 33,
+    "min_ms": 1835,
+    "median_ms": 11122,
+    "p90_ms": 18954,
+    "p95_ms": 19223,
+    "max_ms": 53665,
+    "mean_ms": 12320.6
+   },
+   "default": {
+    "n": 31,
+    "min_ms": 1,
+    "median_ms": 10391,
+    "p90_ms": 21429,
+    "p95_ms": 22039,
+    "max_ms": 30824,
+    "mean_ms": 10915.8
+   },
+   "io": {
+    "n": 34,
+    "min_ms": 1160,
+    "median_ms": 8886.0,
+    "p90_ms": 15575,
+    "p95_ms": 18995,
+    "max_ms": 20229,
+    "mean_ms": 8643.8
+   }
+  },
+  "overall": {
+   "n": 98,
+   "min_ms": 1,
+   "median_ms": 9872.5,
+   "p90_ms": 18995,
+   "p95_ms": 21429,
+   "max_ms": 53665,
+   "mean_ms": 10600.6
+  },
+  "note": "queueMs = aifs 头部 x-aifs-queue-ms 的落盘值；C=1 下排队时间即串行化代价的直接读数",
+  "measured": true
+ },
+ {
+  "kind": "queue_ms_distribution",
+  "group": "按 worker（会话身份映射来自 analysis.mapping）",
+  "by_worker": {
+   "W_cfg": {
+    "n": 16,
+    "min_ms": 1335,
+    "median_ms": 9896.5,
+    "p90_ms": 19626,
+    "p95_ms": 19626,
+    "max_ms": 20229,
+    "mean_ms": 9347.4
+   },
+   "W_code": {
+    "n": 18,
+    "min_ms": 1160,
+    "median_ms": 8490.0,
+    "p90_ms": 14188,
+    "p95_ms": 15575,
+    "max_ms": 18995,
+    "mean_ms": 8018.3
+   },
+   "W_csv": {
+    "n": 15,
+    "min_ms": 5591,
+    "median_ms": 11661,
+    "p90_ms": 22039,
+    "p95_ms": 22039,
+    "max_ms": 30824,
+    "mean_ms": 13239.7
+   },
+   "W_docs": {
+    "n": 16,
+    "min_ms": 2295,
+    "median_ms": 12208.5,
+    "p90_ms": 18954,
+    "p95_ms": 18954,
+    "max_ms": 53665,
+    "mean_ms": 12892.8
+   },
+   "W_logs": {
+    "n": 16,
+    "min_ms": 1,
+    "median_ms": 8614.5,
+    "p90_ms": 21429,
+    "p95_ms": 21429,
+    "max_ms": 22420,
+    "mean_ms": 8737.2
+   },
+   "W_mat": {
+    "n": 17,
+    "min_ms": 1835,
+    "median_ms": 9065,
+    "p90_ms": 16233,
+    "p95_ms": 19223,
+    "max_ms": 51758,
+    "mean_ms": 11782.1
+   }
+  },
+  "measured": true
+ },
+ {
+  "kind": "queue_ms_distribution",
+  "group": "首回合（非票据回合）排队读数",
+  "non_ticket_first_turns": [
+   {
+    "tag": "W_logs",
+    "id": "rmy9sqq9s-1-36f68f",
+    "base": 2,
+    "levelAtDispatch": 2,
+    "queueMs": 1,
+    "estTokens": 7918,
+    "relEnqS": 12.0,
+    "relDispS": 12.0
+   },
+   {
+    "tag": "W_csv",
+    "id": "rmy9sqqdj-2-c58378",
+    "base": 2,
+    "levelAtDispatch": 5,
+    "queueMs": 30824,
+    "estTokens": 7977,
+    "relEnqS": 12.13,
+    "relDispS": 42.96
+   },
+   {
+    "tag": "W_code",
+    "id": "rmy9sqqdo-3-1e412d",
+    "base": 5,
+    "levelAtDispatch": 5,
+    "queueMs": 1184,
+    "estTokens": 7975,
+    "relEnqS": 12.14,
+    "relDispS": 13.32
+   },
+   {
+    "tag": "W_mat",
+    "id": "rmy9sqqfc-4-cfcb2b",
+    "base": 0,
+    "levelAtDispatch": 5,
+    "queueMs": 51758,
+    "estTokens": 7916,
+    "relEnqS": 12.2,
+    "relDispS": 63.96
+   },
+   {
+    "tag": "W_cfg",
+    "id": "rmy9sqqhr-5-843ccd",
+    "base": 5,
+    "levelAtDispatch": 5,
+    "queueMs": 3678,
+    "estTokens": 7909,
+    "relEnqS": 12.29,
+    "relDispS": 15.96
+   },
+   {
+    "tag": "W_docs",
+    "id": "rmy9sqqlo-6-21f2f4",
+    "base": 0,
+    "levelAtDispatch": 5,
+    "queueMs": 53665,
+    "estTokens": 7910,
+    "relEnqS": 12.43,
+    "relDispS": 66.09
+   }
+  ],
+  "note": "W_logs 首回合 queueMs=1（空槽直发）；W_csv 30824 ms 且派发时 levelAtDispatch=5（aging 拉满）；W_mat 基础级 0 → 排队 51758 ms 后升到 5 级才发出，W_docs 53665 ms 同理",
+  "measured": true
+ },
+ {
+  "kind": "queue_ms_distribution",
+  "group": "审计口径的 token 汇总（98 条）",
+  "usage": {
+   "prompt": 1143743,
+   "completion": 33271,
+   "cached": 378515
+  },
+  "hermes_token_sums": {
+   "input": 1143743,
+   "output": 33271,
+   "total": 1177014,
+   "cache_read": 378515
+  },
+  "note": "审计行的 usage 是引擎回报值；与 worker 侧 resultTokens 汇总（1,143,743 prompt / 33,271 completion）对得上",
+  "measured": true
+ },
+ {
+  "kind": "serialization_evidence",
+  "aifs_max_running_samples": 1,
+  "aifs_samples_with_running_gt_1": 0,
+  "aifs_max_queued": 5,
+  "aifs_max_tool_waiting": 2,
+  "engine_samples_max_active": 1,
+  "recorder_max_active_field": 1,
+  "chat_overlap_pairs_tIn_tDone": 0,
+  "chat_overlap_pairs_tSent_tDone": 0,
+  "all_req_overlap_pairs": 0,
+  "sample_counts": {
+   "aifs_samples": 2358,
+   "engine_samples": 2351,
+   "recorder_total_requests": 104,
+   "aifs_final_stats": {
+    "enqueued": 98,
+    "dispatched": 98,
+    "completedOk": 98,
+    "httpErrors": 0,
+    "networkErrors": 0,
+    "aborted": 0,
+    "queueTimeouts": 0,
+    "queueCancelled": 0,
+    "toolWaits": 92,
+    "toolResumes": 92
+   },
+   "engine_max_active_observed": 1
+  },
+  "conclusion": "C=1 下引擎三层读数（代理侧 running、引擎侧 active、录制器 maxActive）全部为 1，且 2358/2351 次采样里没有任何一次 >1、chat 请求两两重叠对数 = 0 —— 严格串行，无一例外",
+  "measured": true
+ },
+ {
+  "kind": "serialization_evidence",
+  "name": "非抢占铁证",
+  "in_flight_survived_later_arrivals": 87,
+  "interrupted_count": 0,
+  "aborted_in_recorder_chat": 0,
+  "stats_aborted": 0,
+  "queue_timeouts": 0,
+  "queue_cancelled": 0,
+  "conclusion": "高优先级后来者只排队、不踢人在跑的回合：87 次“更高级到达而前序在飞”全部未打断，中断数 0",
+  "measured": true
+ },
+ {
+  "kind": "serialization_evidence",
+  "name": "引擎空转率（串行调度的代价）",
+  "engine_busy_in_active_window_s": 273.47,
+  "engine_idle_in_active_window_s": 0.27,
+  "engine_util_active_window": 0.999,
+  "conclusion": "活动窗口 273.741 s 里引擎忙 273.47 s，空转仅 0.27 s（利用率 0.999）：调度层没把单槽引擎饿着",
+  "measured": true
+ },
+ {
+  "kind": "tool_handoff",
+  "name": "tool 等待释放槽（口径一：未做时钟校正）",
+  "stats_tool_waits": 92,
+  "stats_tool_resumes": 92,
+  "rec_chat_finish_tool_calls": 92,
+  "hermes_tool_use_events": 103,
+  "hermes_tool_result_events": 103,
+  "tool_union_s": 64.81,
+  "tool_covered_by_engine_s": 61.92,
+  "tool_uncovered_s": 2.9,
+  "tool_coverage_ratio": 0.9553,
+  "measured": true,
+  "note": "toolCoverageRatio 0.9553 是跨机时钟未对齐时的粗算"
+ },
+ {
+  "kind": "tool_handoff",
+  "name": "tool 等待释放槽（口径二：时钟校正后，以此为准）",
+  "clock_offset_linux_minus_win_ms": 8085.69,
+  "clock_half_rtt_uncertainty_ms": 0.5,
+  "tool_union_corrected_s": 64.81,
+  "tool_covered_by_engine_corrected_s": 64.8,
+  "tool_coverage_ratio_corrected": 0.9998,
+  "tool_uncovered_s": 0.01,
+  "parallel_tool_overlap_within_workers_s": 2.92,
+  "conclusion": "Linux 侧与 Windows 侧时钟差 8085.69 ms（±0.5 ms）校正后，64.81 s 的 tool 墙钟并集里 64.80 s 落在引擎为别的 worker 干活的时间窗内 —— 覆盖率 0.9998，即 agent 等工具时槽几乎 100% 被让给别人用",
+  "measured": true,
+  "note": "两口径并列、不相除；报告用校正口径，粗算口径留作可追溯"
+ },
+ {
+  "kind": "tool_handoff",
+  "name": "加速比（两本账，口径不同，只并列）",
+  "speedup_work_vs_wall": 1.162,
+  "defs": {
+   "speedupWorkVsWall": "tSerialWorkS 342.51 s（串行工作量 = chat 上游 273.47 + tool 69.04）÷ 墙钟 294.797 s",
+   "speedupSoloSumOverWall": "tSoloSumExactS 339.59 s（各 worker 独立跑完的精确串行估计和）÷ 墙钟 294.797 s"
+  },
+  "speedup_solo_sum_over_wall": 1.152,
+  "per_worker_solo_vs_concurrent": {
+   "W_code": {
+    "modelUpMsSumS": 62.66,
+    "toolWallUnionS": 9.45,
+    "toolDurSumS": 9.45,
+    "soloSerialEstimateS": 72.11,
+    "actualConcurrentWallS": 237.3,
+    "soloVsConcurrentRatio": 0.304,
+    "selfEngineOverlapDuringToolS": 0
+   },
+   "W_logs": {
+    "modelUpMsSumS": 36.25,
+    "toolWallUnionS": 8.83,
+    "toolDurSumS": 8.83,
+    "soloSerialEstimateS": 45.08,
+    "actualConcurrentWallS": 205.28,
+    "soloVsConcurrentRatio": 0.22,
+    "selfEngineOverlapDuringToolS": 0
+   },
+   "W_csv": {
+    "modelUpMsSumS": 36.74,
+    "toolWallUnionS": 7.32,
+    "toolDurSumS": 7.32,
+    "soloSerialEstimateS": 44.06,
+    "actualConcurrentWallS": 263.31,
+    "soloVsConcurrentRatio": 0.167,
+    "selfEngineOverlapDuringToolS": 0
+   },
+   "W_docs": {
+    "modelUpMsSumS": 42.54,
+    "toolWallUnionS": 18.77,
+    "toolDurSumS": 18.77,
+    "soloSerialEstimateS": 61.31,
+    "actualConcurrentWallS": 288.32,
+    "soloVsConcurrentRatio": 0.213,
+    "selfEngineOverlapDuringToolS": 0
+   },
+   "W_mat": {
+    "modelUpMsSumS": 58.31,
+    "toolWallUnionS": 13.89,
+    "toolDurSumS": 14.77,
+    "soloSerialEstimateS": 72.2,
+    "actualConcurrentWallS": 293.32,
+    "soloVsConcurrentRatio": 0.246,
+    "selfEngineOverlapDuringToolS": 0
+   },
+   "W_cfg": {
+    "modelUpMsSumS": 36.97,
+    "toolWallUnionS": 7.86,
+    "toolDurSumS": 9.9,
+    "soloSerialEstimateS": 44.83,
+    "actualConcurrentWallS": 215.27,
+    "soloVsConcurrentRatio": 0.208,
+    "selfEngineOverlapDuringToolS": 0
+   }
+  },
+  "conclusion": "6 路并发只换来 1.15–1.16x 墙钟收益：因为并发只让 tool 时间被别人占用，引擎本身仍是单槽串行",
+  "measured": true
+ },
+ {
+  "kind": "priority_and_aging",
+  "dispatched_seen_in_running_samples": 98,
+  "running_sample_coverage": 1.0,
+  "eff_at_dispatch_formula_mismatches": 0,
+  "total_strict_overtakes": 59,
+  "level_overtakes_count": 59,
+  "short_prompt_overtakes_count": 0,
+  "fifo_breaks_at_max_level": 0,
+  "short_prompt_snapshot_pairs_level_lt_max": 389,
+  "short_prompt_snapshot_agree": 389,
+  "aging_evidence": [
+   {
+    "batchId": "rmy9sqqfc-4-cfcb2b",
+    "tag": "W_mat",
+    "queueMs": 51758,
+    "laterArrivalsDispatchedBeforeIt": 22,
+    "byTag": {
+     "W_cfg": 7,
+     "W_logs": 7,
+     "W_code": 7,
+     "W_csv": 1
+    },
+    "itsLevelAtDispatch": 5
+   },
+   {
+    "batchId": "rmy9sqqlo-6-21f2f4",
+    "tag": "W_docs",
+    "queueMs": 53665,
+    "laterArrivalsDispatchedBeforeIt": 21,
+    "byTag": {
+     "W_logs": 7,
+     "W_code": 7,
+     "W_cfg": 6,
+     "W_csv": 1
+    },
+    "itsLevelAtDispatch": 5
+   }
+  ],
+  "ticket_base_from_queue": {
+   "5": 92
+  },
+  "non_ticket_base_from_queue": {
+   "5": 2,
+   "2": 1,
+   "0": 2
+  },
+  "conclusion": "59 次严格越权插队全部由“有效级更高”解释（effAtDispatch 公式 0 处不符）；batch 级 W_mat/W_docs 分别被 22/21 个后到请求抢先，正是 aging 每 10 s 升一级的可见效果；同级短提示词优先在 389 个同级配对快照里 389 次判定一致，但没有触发一次实际越序（0 例反例，也无正例机会）",
+  "measured": true
+ },
+ {
+  "kind": "audit_integrity",
+  "n_audit_disk": 98,
+  "n_audit_memory_ring": 50,
+  "audit_mem_limit_200_count": 98,
+  "audit_disk_count": 98,
+  "audit_mem_equals_disk": true,
+  "stats_enqueued": 98,
+  "stats_dispatched": 98,
+  "stats_completed_ok": 98,
+  "metrics_requests_total": 98,
+  "audit_status_counts": {
+   "200": 98
+  },
+  "rec_chat_status_counts": {
+   "200": 98
+  },
+  "audit_finish_reasons": {
+   "tool_calls": 92,
+   "stop": 6
+  },
+  "http_errors": 0,
+  "network_errors": 0,
+  "mapping_bijection": true,
+  "mapping_max_pair_dt_ms": 2.66,
+  "n_rec_probe_model_requests": 6,
+  "conclusion": "磁盘审计 98 行 = 入队 = 派发 = 成功 = 指标计数，全部 200、零错误零中止；内存接口只回 50 行是读取默认值/环上限的产物（不是丢日志），按 limit=200 取回后与磁盘 98 条一致",
+  "measured": true,
+  "note": "audit.ndjson 每行字段：ts/identity/priority/queueMs/status/upstreamStatus/finishReason/usage/clamp/error"
+ },
+ {
+  "kind": "task_correctness",
+  "per_worker": {
+   "W_code": {
+    "exit_code": 0,
+    "result_duration_ms": 233493,
+    "tool_use_events": 17,
+    "tool_errors": 0,
+    "fields_ok": "6/7",
+    "all_fields_correct": false,
+    "verify_script_match": true,
+    "out_files": 12,
+    "result_tokens": {
+     "input": 259189,
+     "output": 7700,
+     "total": 266889,
+     "cache_read": 88288,
+     "cache_write": 0
+    }
+   },
+   "W_logs": {
+    "exit_code": 0,
+    "result_duration_ms": 201585,
+    "tool_use_events": 15,
+    "tool_errors": 0,
+    "fields_ok": "6/6",
+    "all_fields_correct": true,
+    "verify_script_match": true,
+    "out_files": 12,
+    "result_tokens": {
+     "input": 161831,
+     "output": 4538,
+     "total": 166369,
+     "cache_read": 63328,
+     "cache_write": 0
+    }
+   },
+   "W_csv": {
+    "exit_code": 0,
+    "result_duration_ms": 259779,
+    "tool_use_events": 14,
+    "tool_errors": 0,
+    "fields_ok": "6/6",
+    "all_fields_correct": true,
+    "verify_script_match": true,
+    "out_files": 13,
+    "result_tokens": {
+     "input": 169511,
+     "output": 3757,
+     "total": 173268,
+     "cache_read": 49538,
+     "cache_write": 0
+    }
+   },
+   "W_docs": {
+    "exit_code": 0,
+    "result_duration_ms": 285117,
+    "tool_use_events": 16,
+    "tool_errors": 1,
+    "fields_ok": "6/6",
+    "all_fields_correct": true,
+    "verify_script_match": true,
+    "out_files": 14,
+    "result_tokens": {
+     "input": 165961,
+     "output": 5335,
+     "total": 171296,
+     "cache_read": 51267,
+     "cache_write": 0
+    }
+   },
+   "W_mat": {
+    "exit_code": 0,
+    "result_duration_ms": 289931,
+    "tool_use_events": 21,
+    "tool_errors": 0,
+    "fields_ok": "3/3",
+    "all_fields_correct": true,
+    "verify_script_match": true,
+    "out_files": 12,
+    "result_tokens": {
+     "input": 226083,
+     "output": 6947,
+     "total": 233030,
+     "cache_read": 56110,
+     "cache_write": 0
+    }
+   },
+   "W_cfg": {
+    "exit_code": 0,
+    "result_duration_ms": 211773,
+    "tool_use_events": 20,
+    "tool_errors": 0,
+    "fields_ok": "4/4",
+    "all_fields_correct": true,
+    "verify_script_match": true,
+    "out_files": 13,
+    "result_tokens": {
+     "input": 161168,
+     "output": 4994,
+     "total": 166162,
+     "cache_read": 69984,
+     "cache_write": 0
+    }
+   }
+  },
+  "ground_truth": {
+   "W_code": {
+    "n_files": 24,
+    "n_funcs": 337,
+    "n_import_edges": 60,
+    "sig_unique": 106,
+    "sig_occurrences": 116,
+    "dup_module_sum": 20,
+    "top1_module": "m00.py"
+   },
+   "W_logs": {
+    "total_lines": 96000,
+    "n_5xx": 1999,
+    "peak_bucket_start": 1767202450,
+    "peak_5xx": 67,
+    "n_root": 10,
+    "top_root_svc": "auth"
+   },
+   "W_csv": {
+    "raw_rows": 32000,
+    "dup_removed": 1914,
+    "clean_rows": 30086,
+    "clean_sum_cents": 1708804142,
+    "neg_count": 1508,
+    "top_user": "u001"
+   },
+   "W_docs": {
+    "n_files": 240,
+    "unique_files": 205,
+    "dup_groups": 31,
+    "tok_occ": 72,
+    "tok_unique": 30,
+    "richest_file": "doc_094.txt"
+   },
+   "W_mat": {
+    "top_trace_mm_mat": "M11",
+    "sum_all_sq": 260484778,
+    "m00_sq_01": 1120
+   },
+   "W_cfg": {
+    "n_cfg": 40,
+    "port_collision_ports": 5,
+    "n_cycles": 3,
+    "budget_violations": 7
+   }
+  },
+  "note": "唯一未达 100% 字段的是 W_code 6/7：缺的是收尾行没写 sig_occurrences（got=null），不是算错（该 worker 的 verifyScriptMatch=true，其余 6 个字段与 32 项标准答案逐字相符）；W_docs 有 1 次 tool 报错后自愈。6 个 worker 全部 exit 0、全部产出复核脚本匹配",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P1_concurrency_cap",
+  "rule": "Concurrency hard cap C=1",
+  "criteria": "aifs samples running<=1 for 100% of samples; engine-boundary chat-request intervals [tIn,tDone] and [tSent,tDone] have 0 overlapping pairs; recorder maxActive<=1 for chat requests (all-request maxActive reported separately since /v1/models probes bypass scheduler).",
+  "verdict": "通过",
+  "evidence": "三层读数 maxRunning/maxActive 均为 1，2358/2351 次采样无一次 >1，chat 重叠对数 0",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P2_nonpreempt_and_clean",
+  "rule": "Rule 1 non-preemption & reliability",
+  "criteria": "0 aborted chat requests (recorder & aifs stats.aborted==0); 0 httpErrors/networkErrors/queueTimeouts; 100% audit status==200; higher-priority/ticket arrivals during an in-flight request never interrupt it (in-flight finishes HTTP 200 with normal finishReason).",
+  "verdict": "通过",
+  "evidence": "非抢占中断数 0；aborted 0、queueTimeouts 0、queueCancelled 0、httpErrors 0、networkErrors 0；98 条全 200",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P3_tool_handoff",
+  "rule": "Rule 2 tool suspension & async handoff",
+  "criteria": "stats.toolWaits == count of chat finishReason=='tool_calls'; toolWaiting sessions do not occupy slots; tool execution intervals overlap engine busy intervals substantially (coverage ratio > 0.80); T_serial_work = sum(chat upMs) + sum(tool duration_ms) exceeds actual wall clock T_wall (speedup > 1.0).",
+  "verdict": "通过",
+  "evidence": "toolWaits 92 = toolResumes 92 = finish=tool_calls 92；时钟校正后 tool 时间被引擎覆盖 0.9998，活动窗引擎利用率 0.999",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P4_priority_and_ticket",
+  "rule": "Rule 2 return ticket & priority levels",
+  "criteria": "Non-ticket baseLevel: io->5, default->2, batch->0; tool-return requests get baseLevel=5 and ticket=True; level-overtakes exist (high effectiveLevel jumps over lower effectiveLevel that arrived earlier); normal queueMs median < io queueMs? Report actual order without assuming strict median inequality because tool-return boosts lift all levels; report distribution & overtakes honestly.",
+  "verdict": "通过",
+  "evidence": "59 次越级派发全部符合有效级公式（0 处不符）；票据回合基级见 ticketBaseFromQueue",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P5_short_prompt",
+  "rule": "Rule 3 short prompt first (non-max levels)",
+  "criteria": "In non-max effectiveLevel queues: snapshot ordering agrees with shorter estTokens ahead (>90% of comparable same-effective-level pairs with unequal estTokens); strict short-prompt overtakes (same effectiveLevel<5, smaller estTokens later-arriving jumps earlier) observed OR zero counterexamples (i.e. no short-prompt violation found, FIFO inversions only explained by effectiveLevel changes via aging). Explicitly report count of proven cases vs counterexamples.",
+  "verdict": "部分通过（无触发机会）",
+  "evidence": "同级短提示词优先的判定在 389 个配对快照里 389 次一致，但实际越序 0 次（样本里没出现同级同轮竞争短提示词的场合），不能当作已验证收益",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P6_anti_starvation",
+  "rule": "Rule 4 multi-level aging / anti-starvation",
+  "criteria": "Observed effectiveLevel > baseLevel in queue snapshots (agedReqs > 0); level-5 queue strictly FIFO (fifoAtMaxLevelBreaks == 0); 0 queueTimeouts against 120s limit; all 6 Hermes processes exit 0 and finish all 6 stages.",
+  "verdict": "通过",
+  "evidence": "aging 每 10 s 升一级可见：W_mat 队列 51758 ms、W_docs 53665 ms 都从 batch 基级 0 升到 5 级后派发；最大排队 53665 ms < 120 s 上限，无超时取消",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P7_task_correctness",
+  "rule": "End-to-end real task correctness (not just HTTP 200)",
+  "criteria": "Target: 6/6 workers exit_code==0 and FINAL fields match ground_truth.json (report exact per-field score and per-worker pass/fail; agent reasoning mistakes counted honestly, not masked by HTTP 200).",
+  "verdict": "通过（1 处报告口径缺项）",
+  "evidence": "6 worker 全 exit 0、verifyScriptMatch 全 true；W_code 收尾行少报 1/7 字段（算对未写）",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "P8_audit_integrity",
+  "rule": "Audit persistence (verifies 2701652 fix under real load)",
+  "criteria": "Disk audit.ndjson line count == number of chat requests completed/recorded in audit == stats.enqueued (assuming 0 rejected/cancelled) and == nRecChat (all chat requests reached engine); disk lines == memory audit count.",
+  "verdict": "通过",
+  "evidence": "磁盘 98 = 内存 limit=200 取回 98 = stats 计数 98，双射成立、最大配对时差 2.66 ms",
+  "result": "8 判据 7 过、1 部分（P5 无触发机会）",
+  "measured": true
+ },
+ {
+  "kind": "preregistered_criterion",
+  "id": "_method_note",
+  "rule": "预注册纪律",
+  "criteria": "判据在压测前写入 preregistered_expectations.json，事后只对照不改判；P5 明确记为“未触发”，不允许把“没出反例”写成“已验证有效”",
+  "verdict": "说明",
+  "measured": true
+ },
+ {
+  "kind": "acceptance_suite",
+  "run1_passed": 58,
+  "run1_total": 62,
+  "run1_failures": [
+   {
+    "group": "GA_订阅限流与鉴权(Mock)",
+    "name": "纯内存启动不生成 config.json，/healthz 200 且 C=4",
+    "detail": "{\"ok\":true,\"uptimeMs\":35,\"concurrency\":4,\"running\":0,\"queued\":0,\"paused\":false}"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "实际派发顺序 = 在飞 B0 → 顶级 QIO → 短提示词 QSHORT → 长提示词 QLONG",
+    "detail": "arrivals=[\"B0\",\"auto_2\",\"QSHORT\",\"QLONG\"]"
+   },
+   {
+    "group": "GC_错误预算超时取消断连(Mock)",
+    "name": "force:false 取消在飞返回 409 inflight_protected 且在飞照常 200 完成",
+    "detail": "prot=409 run=504"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "真实引擎测试实例 SIGTERM 优雅关闭 exit 0 且审计落盘完整",
+    "detail": "exitCode=0"
+   }
+  ],
+  "stage3_passed": 62,
+  "stage3_total": 62,
+  "stage3_failed": [],
+  "note": "第一轮 58/62，四条失败是 C=4 场景读数、派发顺序断言、force:false 取消语义(409/504)、真实引擎 SIGTERM 审计完整性；修到第三阶段 62/62",
+  "measured": true
+ },
+ {
+  "kind": "acceptance_suite",
+  "name": "62/62 中与串行化 / 优先级 / 审计直接相关的断言（逐条摘录）",
+  "matched_assertions": [
+   {
+    "group": "GA_订阅限流与鉴权(Mock)",
+    "name": "所有响应带 x-aifs-request-id / x-aifs-queue-ms / x-aifs-ticket=0",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "group": "GA_订阅限流与鉴权(Mock)",
+    "name": "SIGTERM 优雅退出返回码为 0，且纯内存自定义 dataDir 自动创建、审计零丢失落盘",
+    "ok": true,
+    "detail": "exitCode=0 auditLines=13"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "C=1 下 4 个请求全部 200（在飞未被抢占）",
+    "ok": true,
+    "detail": "[200,200,200,200]"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "实际派发顺序 = 在飞 B0 → 顶级 QIO → 短提示词 QSHORT → 长提示词 QLONG",
+    "ok": true,
+    "detail": "arrivals=[\"B0\",\"QIO\",\"QSHORT\",\"QLONG\"]"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "老化使排队项 effectiveLevel 随时间超过 baseLevel=1",
+    "ok": true,
+    "detail": "[{\"position\":1,\"id\":\"rmy9s3p6j-2-624077\",\"session\":\"43238dd4\",\"model\":\"client-model\",\"estTokens\":6,\"baseLevel\":1,\"effectiveLevel\":2,\"ticket\":false,\"waitMs\":251,\"enqueuedAt\":1798613606971}]"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "SSE 流式 tool_calls 响应完整透传给客户端（含 data 帧与 [DONE]）",
+    "ok": true,
+    "detail": "status=200"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "识别 finish_reason=tool_calls 后会话进入 tool_waiting 且释放并发名额",
+    "ok": true,
+    "detail": "{\"session\":\"3acd3e73\",\"key\":\"3acd3e7345383737\",\"source\":\"header\",\"state\":\"tool_waiting\",\"running\":0,\"queued\":0,\"toolWaiting\":true,\"toolWaitingMs\":1,\"toolRounds\":1,\"completed\":1,\"errors\":0,\"aborted\":0,\"outputTokens\":0,\"promptTokens\":0,\"lastFinishReason\":\"tool_calls\",\"lastSeenAt\":1798613607535}"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "tool_waiting 期间不阻塞其他会话（异步换手立即完成）",
+    "ok": true,
+    "detail": "200"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "工具回程不抢占在飞 HOLD，且插队到普通排队 NORMAL 前面",
+    "ok": true,
+    "detail": "arrivals=[\"HOLD\",\"TRET\",\"NORMAL\"]"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "工具回程响应头 x-aifs-ticket = 1",
+    "ok": true,
+    "detail": "ticket=1"
+   },
+   {
+    "group": "GB_四规则与工具换手(Mock)",
+    "name": "工具回程后 tool_waiting 状态被消费清零",
+    "ok": true,
+    "detail": "{\"session\":\"3acd3e73\",\"key\":\"3acd3e7345383737\",\"source\":\"header\",\"state\":\"idle\",\"running\":0,\"queued\":0,\"toolWaiting\":false,\"toolWaitingMs\":null,\"toolRounds\":0,\"completed\":2,\"errors\":0,\"aborted\":0,\"outputTokens\":5,\"promptTokens\":10,\"lastFinishReason\":\"stop\",\"lastSeenAt\":1798613608075}"
+   },
+   {
+    "group": "GC_错误预算超时取消断连(Mock)",
+    "name": "取消排队中请求：管理端 cancelled_queued，客户端收到 503 request_cancelled 且上游没收到它",
+    "ok": true,
+    "detail": "cQ=200 rq=503 arrivals=[\"RUN1\"]"
+   },
+   {
+    "group": "GC_错误预算超时取消断连(Mock)",
+    "name": "排队中客户端主动断连立即出队且从不发往上游",
+    "ok": true,
+    "detail": "arrivals=[] queued=0"
+   },
+   {
+    "group": "GD_状态SSE热改持久化兼容与非回环",
+    "name": "8460 兼容 /__proxy/state 字段类型正确且三队列分桶互斥、在飞与排队数准确",
+    "ok": true,
+    "detail": "qSum=1 inflight=1 C=1"
+   },
+   {
+    "group": "GD_状态SSE热改持久化兼容与非回环",
+    "name": "恢复后面板测试的排队与在飞请求全部正常完成",
+    "ok": true,
+    "detail": "[200,200]"
+   },
+   {
+    "group": "GD_状态SSE热改持久化兼容与非回环",
+    "name": "data/audit.ndjson 落盘且每行含面板需要的 ts/identity/queueMs/status 字段",
+    "ok": true,
+    "detail": "lines=2"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "C=1 打 4 路并发全部 200，引擎边界实测同时在飞 maxActive = 1（严格串行）",
+    "ok": true,
+    "detail": "maxActiveAtEngine=1 statuses=200,200,200,200"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "4 路响应 x-aifs-queue-ms 呈现排队递增特征（最大排队 > 200ms 且至少 3 个排队）",
+    "ok": true,
+    "detail": "queueMs=[0,1785,2613,3948]"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "真引擎非抢占：长请求 A0 先完整跑完不被 io 打断，全部 4 个 200",
+    "ok": true,
+    "detail": "finishA0=stop maxActive=1"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "真引擎在 tool_choice=required 下返回 finish_reason=tool_calls 与 tool_calls 数组",
+    "ok": true,
+    "detail": "status=200 finish=tool_calls"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "真工具调用结束后 aifs 会话进入 tool_waiting 且释放并发槽",
+    "ok": true,
+    "detail": "{\"session\":\"c23d5187\",\"key\":\"c23d518716f2d0fe\",\"source\":\"header\",\"state\":\"tool_waiting\",\"running\":0,\"queued\":0,\"toolWaiting\":true,\"toolWaitingMs\":1,\"toolRounds\":1,\"completed\":1,\"errors\":0,\"aborted\":0,\"outputTokens\":77,\"promptTokens\":186,\"lastFinishReason\":\"tool_calls\",\"lastSeenAt\":1798613626262}"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "真引擎验证异步换手：tool_waiting 会话挂起期间另一会话请求立即 200 完成",
+    "ok": true,
+    "detail": "status=200"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "携带 role:tool 结果回程：HTTP 200、x-aifs-ticket=1、模型基于工具结果给出非空回答",
+    "ok": true,
+    "detail": "status=200 ticket=1 finish=stop textLen=87"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "工具回程完成后 tool_waiting 已消费、会话不再处于等待态",
+    "ok": true,
+    "detail": "{\"session\":\"c23d5187\",\"key\":\"c23d518716f2d0fe\",\"source\":\"header\",\"state\":\"idle\",\"running\":0,\"queued\":0,\"toolWaiting\":false,\"toolWaitingMs\":null,\"toolRounds\":0,\"completed\":2,\"errors\":0,\"aborted\":0,\"outputTokens\":128,\"promptTokens\":419,\"lastFinishReason\":\"stop\",\"lastSeenAt\":1798613627423}"
+   },
+   {
+    "group": "GE_真实引擎8081全链路",
+    "name": "真实引擎测试实例 SIGTERM 优雅关闭 exit 0 且审计落盘完整",
+    "ok": true,
+    "detail": "exitCode=0"
+   }
+  ],
+  "measured": true
+ },
+ {
+  "kind": "acceptance_suite",
+  "name": "62/62 关键断言人读摘要（逐字取值见上一条 matched_assertions）",
+  "key_assertions": [
+   "GA：/healthz 200；C=4 时 12 路全 200、rejected 0；maxActive=4；头部 x-aifs-request-id / x-aifs-queue-ms / x-aifs-ticket 齐；SIGTERM exitCode=0 且审计 13 行完整",
+   "GB：C=1 时 4 路 [200,200,200,200]，派发顺序 = B0 → QIO → QSHORT → QLONG（优先级 + 短提示词）；aging 快照 {baseLevel 1, effectiveLevel 2, ticket false, waitMs 251}；tool_waiting 释放槽；tool 返回 arrivals [HOLD, TRET, NORMAL] 且 ticket=1；热改并发 4→1（maxActive=3）后 S1–S4 顺序正常",
+   "GC：429 + Retry-After 透传；上游挂死 504 upstream_idle_timeout（hangMs 2007）；400 context_length_exceeded delta=0；clamp max_tokens/max_completion_tokens 146；排队中取消 200/在飞 503；force:false 保护 409、force:true 取消在飞 502 abortedDelta=1；断连 arrivals=[]；上游不可达 502",
+   "GE（真实引擎）：maxActiveAtEngine=1（严格串行）；queueMs=[0, 1785, 2613, 3948]；引擎侧顺序 A0 → IO → SHORT → LONG；非抢占 finishA0=stop 且 maxActive=1；tool_calls 透传；ticket=1；SIGTERM exitCode=0 且审计落盘完整"
+  ],
+  "measured": true
+ },
+ {
+  "kind": "prod_switchover_verify",
+  "total": 15,
+  "passed": 14,
+  "failed": [
+   [
+    "Panel /api/fairshare/state ok/active/online/model/ctx",
+    "active=None online=True model=qwen4-35b-a3b-ud-iq4_xs maxContext=1048576 proxyErr=None"
+   ]
+  ],
+  "highlights": [
+   "4 路突发全部 200，实测 maxRunningSeen=1（生产单槽串行确认）",
+   "LAN /__status 无 token 401、带 token 200；/healthz 公开；clientKey 错误 401",
+   "/v1/models 报 context_window=1048576（default 与 qodercli 两条 provider）",
+   "非流式与流式（SSE 8382 字符）均正常；tool 两轮：round1 tool_calls n_tc=1，round2 stop 且答到 21.5°C",
+   "断连后 upstream.online 保持 true；面板能读到新鲜审计记录"
+  ],
+  "note": "14/15 通过，唯一失败是面板 /api/fairshare/state 的 active 字段读成 None（active=None, online=True, model=qwen4-35b-a3b-ud-iq4_xs, maxContext=1048576），属面板取数字段问题，不影响转发与调度行为",
+  "measured": true
+ },
+ {
+  "kind": "prod_switchover_verify",
+  "name": "生产口 Hermes 端到端复核",
+  "exit_code": null,
+  "tool_use_count": 4,
+  "tool_names": [
+   "terminal",
+   "write_file"
+  ],
+  "answer_match_gt": true,
+  "actual_grand_total": 305771,
+  "gt_grand_total": 305771,
+  "tokens": null,
+  "recent_audit_count": 5,
+  "recent_audit_all_200": true,
+  "finish_reasons": null,
+  "prod_stats_now": {
+   "toolWaits": 4,
+   "toolResumes": 4,
+   "running": 0,
+   "version": "0.2.0",
+   "pid": 1984218
+  },
+  "conclusion": "走 aifs 生产口的 Hermes 任务答对标准答案（总额 305771 精确匹配），4 次 tool 回合 + 1 次 stop，最近 5 条审计全 200，toolWaits=toolResumes=4、running=0 —— 调度层上线后功能与账本都干净",
+  "measured": true
+ },
+ {
+  "kind": "prod_switchover_verify",
+  "name": "smoke（1..10000 立方和）",
+  "answer": "2500500025000000",
+  "expected": "2500500025000000",
+  "tool_rounds": 3,
+  "duration_ms": 18276,
+  "tokens": {
+   "input": 23501,
+   "output": 412,
+   "total": 23913,
+   "cache_read": 17686,
+   "cache_write": 0
+  },
+  "conclusion": "4 次 tool（write_file/terminal/read_file）闭环、exit 0、答案与解析解一致，证明 tool 交接链路本身正确",
+  "measured": true
+ },
+ {
+  "kind": "measurement_uncertainty",
+  "clock_offset_linux_minus_win_ms": 8085.69,
+  "half_rtt_uncertainty_ms": 0.5,
+  "anchor_lag_stats_ms": {
+   "n": 92,
+   "minMs": 24.5,
+   "medianMs": 52.8,
+   "p90Ms": 81.1,
+   "maxMs": 183.0
+  },
+  "conclusion": "跨机时间戳（Linux 引擎侧 vs Windows worker 侧）有 8.09 s 固定偏差，半 RTT 不确定度 0.5 ms；锚点延迟 n=92：min 24.5 / med 52.8 / p90 81.1 / max 183.0 ms —— 这就是 tool 覆盖率必须先算 0.9553 再校正到 0.9998 的原因",
+  "measured": true
+ },
+ {
+  "kind": "voided_or_caveat",
+  "item": "“并发 6 路 = 6 倍吞吐”",
+  "verdict": "作废",
+  "reason": "墙钟加速只有 1.152x（solo 精确和 339.59 s ÷ 294.797 s）或 1.162x（串行工作量 342.51 s ÷ 294.797 s）；引擎单槽串行，收益只来自把 tool 等待期让给别人，不来自并行解码"
+ },
+ {
+  "kind": "voided_or_caveat",
+  "item": "“tool 覆盖率 0.9553”",
+  "verdict": "以校正口径为准（0.9998）",
+  "reason": "0.9553 是未做跨机时钟对齐时的并集计算结果，被 8.09 s 的系统偏差压低；两数并列展示，正文引用 0.9998"
+ },
+ {
+  "kind": "voided_or_caveat",
+  "item": "“内存审计接口只回 50 行 = 丢日志”",
+  "verdict": "作废",
+  "reason": "内存接口的 50 行是读取默认 limit（本次配置 audit.maxEvents=200）；按 limit=200 取回后条数与磁盘完全相等（auditMemLimit200Count=98 = auditDiskCount=98），磁盘 98 行又等于 stats 的入队/派发/成功计数"
+ },
+ {
+  "kind": "voided_or_caveat",
+  "item": "“P5 短提示词优先已被这次压测验证”",
+  "verdict": "不成立（未触发）",
+  "reason": "实际越序次数 0：同级同轮的短提示词竞争在样本里没出现，只验证了判定逻辑与快照一致（389/389），未验证收益"
+ }
+]

@@ -1,0 +1,20 @@
+[Unit]
+Description=FairShare (aifs v0.2.0) request scheduling proxy on :8080
+Documentation=https://github.com/Pasumao/aifs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=llm
+WorkingDirectory=/srv/llm/aifs
+ExecStart=/usr/bin/node /srv/llm/aifs/dist/cli.js --config /srv/llm/fairshare-ai/config.json
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fairshare-ai
+
+[Install]
+WantedBy=multi-user.target

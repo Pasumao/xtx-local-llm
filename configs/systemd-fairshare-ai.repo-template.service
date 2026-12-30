@@ -1,0 +1,24 @@
+[Unit]
+Description=aifs OpenAI-compatible concurrency scheduling proxy
+Documentation=file:///srv/llm/fairshare-ai/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=llm
+WorkingDirectory=/srv/llm/fairshare-ai
+# 部署前先在目录内执行 npm install && npm run build，生成 dist/cli.js
+# 若 node 不在 /usr/bin/node（例如 nvm 安装），请改为实际绝对路径（可用 which node 查看）
+ExecStart=/usr/bin/node /srv/llm/fairshare-ai/dist/cli.js --config /srv/llm/fairshare-ai/config.json
+# 注意：cli.js 收到 SIGTERM 会优雅退出并以 exit 0 结束，Restart=on-failure 不会拉起，
+# 因此这里用 always（显式 systemctl stop 仍不会自动重启）。
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fairshare-ai
+
+[Install]
+WantedBy=multi-user.target

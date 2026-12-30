@@ -1,0 +1,33 @@
+{
+  "_note": "客户端侧唯一需要改的东西：providers 里两条 OpenAI-compatible 条目，baseUrl 指代理 8080，apiKey 直接沿用「引擎原本的 api_key」——因为那个值已被登记为代理的 clientKeys.qodercli，所以端口对调时客户端零改动。真机路径 /srv/llm/.qoder-cn/settings.json。内网 IP 已泛化为 <LAN_IP>。",
+  "providers": {
+    "strata": {
+      "type": "openai-compatible",
+      "protocol": "openai",
+      "authType": "bearer",
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "apiKey": "<REDACTED_ENGINE_API_KEY>",
+      "displayName": "Strata 本地",
+      "model": "qwen4-35b-a3b-ad-uncensored-iq4_xs"
+    },
+    "<provider-uuid>": {
+      "type": "openai-compatible",
+      "protocol": "openai",
+      "authType": "bearer",
+      "baseUrl": "http://<LAN_IP>:8080/v1",
+      "apiKey": "<REDACTED_ENGINE_API_KEY>",
+      "model": "qwen4-35b-a3b-ud-iq4_xs",
+      "models": [
+        {
+          "model": "qwen4-35b-a3b-ud-iq4_xs",
+          "displayName": "qwen4-35b-a3b-ud-iq4_xs",
+          "contextWindow": 1000000,
+          "capabilities": {
+            "vision": true,
+            "thinking": { "supportsEffort": false }
+          }
+        }
+      ]
+    }
+  }
+}

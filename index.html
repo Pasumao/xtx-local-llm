@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一块 7900 XTX 上的 1M 上下文：Strata 部署实测与踩坑</title>
+<meta name="description" content="AMD RX 7900 XTX (gfx1100) + Strata-rdna3 跑 Qwen4-35B-A3B 1M 上下文的生产配置、实测数据与踩坑清单，可照做复现。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="hero"><div class="wrap"><h1>一块 7900 XTX 上的 1M 上下文</h1><p class="sub">Strata-rdna3 + Qwen4-35B-A3B（UD-IQ4_XS）在本机的<b>生产配置、实测数据、走过的坑</b>。目标只有一个：照着这份文档，你能把它部署出来，并用同样的验收指纹确认装对了。</p><p class="meta">取证日期 2026-12-30 · 所有数字来自本机 jsonl / 引擎日志实测 · 标识已脱敏（主机名、家目录、内网 IP 泛化；端口 / 进程名 / 文件名 / 参数 / 日志原文保持真实）</p><p class="tocnote">本页是单页文档：左侧（窄屏为顶部）锚点导航；配置实物在 <a href="configs/">configs/</a>，机器可读账本在 <a href="data/">data/</a>。</p></div></header>
+<nav class="toc" id="toc"><div class="wrap"><a href="#intro"><span>一 · 跑成了什么</span></a><a href="#ports"><span>二 · 谁在哪个端口</span></a><a href="#deploy"><span>三 · 部署步骤</span></a><a href="#aifs"><span>3.6 · 可选排队层</span></a><a href="#fingerprint"><span>四 · 验收指纹</span></a><a href="#why"><span>五 · 为什么这么选</span></a><a href="#data"><span>六 · 实测账本</span></a><a href="#pitfalls"><span>七 · 走过的坑</span></a><a href="#redlines"><span>八 · 红线</span></a><a href="#configs"><span>九 · 配置附录</span></a><a href="#rollback"><span>十 · 回滚与边界</span></a></div></nav>
+<main class="wrap">
+<section id="intro">
+<h2>一、这台机器跑成了什么</h2>
+
+<p>一台 AMD 桌面机：<b>Ryzen 7 5700X</b>（65 W 档）· <b>2×32 GB DDR4@3600</b>（64 GB）· <b>Radeon RX 7900 XTX 24 GB（gfx1100）</b>，Ubuntu Server 24.04 裸机（不用虚拟化、不做显卡直通），ROCm 不装系统包、直接用 venv 里的 pip SDK。跑的是社区量化包 <b>UD-IQ4_XS</b> 的 <b>Qwen4-35B-A3B</b> MoE（35 B 总参，每 token 约 3 B 激活 + 约 20 B Engram/PLE 表），推理引擎是社区 fork <b>Strata-rdna3</b> 的<b>自编译版</b>（不是官方发行包），对外是 OpenAI 兼容接口。</p>
+
+<p>最终形态：<b>单路 1M 上下文的本地服务</b>。引擎启动后 <code>n_ctx 1048576</code>，全部 <b>10240</b> 个专家槽驻在显存（<b>16.25 GiB</b>），完整 K/V 常驻锁页主机内存（一份 1M 会话 = <b>10.31 GiB</b>），显存里只留 <b>49152</b> 格的缓存环。单流解码实测：<b>228–261 tok/s</b>（1024 token 输出口径、prefill 隔离法），换 512 tok 口径是 181–235，换 256 tok 口径是 233.8–300——同一台机器不同口径，数字不可互相替换。prefill 稳定在 <b>5700–6200 tok/s</b>，和并发路数无关；1M 冷启动约 <b>175–220 s</b>，唯一的杠杆是前缀复用（实测 262K 的 TTFT 能从 51.6 s 掉到 1.4 s）。</p>
+
+<p>一句话结论：<b>在这块 24 G 卡上，「1M 窗口 + 全专家驻留」和「多槽并发」在内存账上是互斥的，不是调参能调和的。</b>并发实测的聚合吞吐只有单路的 0.82–0.93 倍（≥64K 档），瓶颈是 prefill 串行而不是解码带宽；所以拍板维持<b>单路 1M + 上层排队</b>，并发线关闭。这份站点的目的就是：让另一个人照着把同一套东西装出来，并且知道哪些坑不用再踩一遍。</p>
+
+<h3>硬件与软件前提</h3>
+<table>
+<thead><tr><th>项</th><th>本机实测值</th><th>为什么必须是这个量级</th></tr></thead>
+<tbody>
+<tr><td>显卡</td><td>AMD Radeon RX 7900 XTX 24 GB，<code>gfx1100</code>（RDNA3）</td><td>专家池 16.25 GiB + KV 环 + 视觉塔 + 计算缓冲都要塞进 24 G；全加载后稳态 <code>free</code> 只剩 698 MiB</td></tr>
+<tr><td>显存</td><td>24 GB（实测稳态余量 698 MiB）</td><td>加视觉塔、加并发槽、加 MTP 窗口都得先还这 698 MiB，见「回滚与已知边界」</td></tr>
+<tr><td>内存</td><td>64 GB DDR4@3600（2×32 GB）</td><td>锁页主机内存约 26–27 GiB（专家 arena 16.25 GiB + 1M 会话 KV 10.31 GiB 起步）；整机 GTT/锁页总额约 31.4 GiB</td></tr>
+<tr><td>CPU</td><td>Ryzen 7 5700X（8 核）</td><td>视觉塔走 CPU 时按 8 线程加载；PLE 走 mmap 时也吃 CPU/IO</td></tr>
+<tr><td>系统</td><td>Ubuntu Server 24.04 裸机</td><td>虚拟化直通这条路已经放弃；ROCm 走 venv 的 pip SDK，不装系统级 ROCm 包</td></tr>
+<tr><td>ROCm 依赖</td><td>venv 内 <code>_rocm_sdk_devel</code> / <code>_rocm_sdk_core</code> / <code>_rocm_sdk_libraries_gfx110X-dgpu</code>，路径写进引擎配置的 <code>lib_dirs</code></td><td>引擎配置里的 <code>lib_dirs</code> 必须指到这三条实际存在的目录，否则起不来</td></tr>
+<tr><td>编译期开关</td><td>必须 <code>-DSTRATA_GEOMETRY=q4_lite</code>；hipBLASLt 100200 需配套调优表（放二进制旁 <code>tuning/</code> 或设 <code>STRATA_HIPBLASLT_TUNING</code>）</td><td>不加几何开关会按默认 <code>flash_next</code>（2560 维 / 640 ffn / 48 层 / 512 专家）编，启动直接报 <code>native experts: expert geometry is not whole blocks</code>；这份 35B-A3B 是 q4_lite 形状（2048 / 512 / 40 层 / 256 专家）</td></tr>
+<tr><td>磁盘</td><td>模型分片 + <code>prepared/</code> 成品表 + <code>--ple-gguf</code> 分片 + 会话快照落盘目录</td><td>快照默认落 <code>$XDG_CACHE_HOME/strata</code> 或 <code>~/.cache/strata</code>（引擎对 tmpfs 有 <code>is_ram_fs</code> 拒绝），必须是持久盘</td></tr>
+<tr><td>Python</td><td>3.12（venv：<code>.venv/lib/python3.12/site-packages/…</code>）</td><td>引擎由 <code>python -m serve.server</code> 包装拉起，<code>lib_dirs</code> 也按这个版本写死</td></tr>
+<tr><td>Node（可选，仅排队层）</td><td>v22.24.0</td><td>只有要装 aifs 排队代理时才需要；引擎本体不依赖 Node</td></tr>
+<tr><td>模型</td><td>Qwen4-35B-A3B MoE · 社区量化 <code>UD-IQ4_XS</code>（生产用）/ <code>AD-Uncensored-IQ4_XS</code>（去审查变体，另一套参数）</td><td>两条线的容量参数完全不同档，别当成「同一个配置换个模型」</td></tr>
+</tbody>
+</table>
+
+<p class="note"><b>社区量化包说明：</b>本站出现的 <code>UD-IQ4_XS</code> / <code>AD-Uncensored-IQ4_XS</code> 都是社区量化包名，请自行判断来源可信度。正文保留包名是因为参数账（专家槽单价 1.625 vs 1.734 MiB）依赖它，抹掉包名这些账就没有上下文了。</p>
+</section>
+
+<section id="ports">
+<h2>二、谁在哪个端口</h2>
+
+<p>照做之前先把「谁监听、谁公开、谁只在本机」钉死。这套部署有三个进程、三个端口，只有 <b>8080 对外</b>。</p>
+
+<table>
+<thead><tr><th>端口</th><th>绑定</th><th>进程</th><th>生命周期归谁管</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td><code>8080</code></td><td><code>0.0.0.0</code>（对外）</td><td><code>node …/aifs/dist/cli.js</code></td><td>systemd <code>fairshare-ai.service</code></td><td>OpenAI 兼容公开入口：排队 / 限流 / 优先级 / 客户端密钥分层。<b>客户端只该知道这个端口</b></td></tr>
+<tr><td><code>8081</code></td><td><code>127.0.0.1</code>（仅回环）</td><td><code>.venv/bin/python -m serve.server --engine strata --host 127.0.0.1 --port 8081</code></td><td>面板拉起，走 <code>systemd-run --scope</code> 的独立 cgroup</td><td>Strata 引擎本体（真实模型服务）。对外不可见，面板和调试直连它</td></tr>
+<tr><td><code>8460</code></td><td><code>0.0.0.0</code></td><td><code>node</code>（server-panel，模块自动发现 <code>server/modules/*.js</code>）</td><td>systemd <code>server-panel.service</code></td><td>管理面板：切版本 / 换资源画像 / apply / restart / stop，以及状态监控</td></tr>
+</tbody>
+</table>
+
+<div class="diagram">
+<svg viewBox="0 0 760 250" role="img" aria-label="端口拓扑简图">
+<defs><marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#5b6472"/></marker></defs>
+<rect x="8" y="96" width="150" height="58" rx="8" class="dbox"/><text x="83" y="120" class="dlbl">客户端</text><text x="83" y="138" class="dsub">桌面端 / CLI</text>
+<rect x="212" y="40" width="180" height="62" rx="8" class="dbox hot"/><text x="302" y="62" class="dlbl">aifs 代理 · 8080</text><text x="302" y="80" class="dsub">0.0.0.0 · node · systemd</text><text x="302" y="94" class="dsub">排队 / 鉴权 / 审计</text>
+<rect x="212" y="150" width="180" height="62" rx="8" class="dbox"/><text x="302" y="172" class="dlbl">Strata 引擎 · 8081</text><text x="302" y="190" class="dsub">127.0.0.1 · python -m serve.server</text><text x="302" y="204" class="dsub">仅回环，对外 refused</text>
+<rect x="470" y="150" width="180" height="62" rx="8" class="dbox"/><text x="560" y="172" class="dlbl">server-panel · 8460</text><text x="560" y="190" class="dsub">0.0.0.0 · node · systemd</text><text x="560" y="204" class="dsub">控制 + 状态旁路直连 8081</text>
+<rect x="470" y="40" width="180" height="62" rx="8" class="dbox gpu"/><text x="560" y="62" class="dlbl">RX 7900 XTX 24 GB</text><text x="560" y="80" class="dsub">专家池 16.25 GiB · 稳态 free 698 MiB</text><text x="560" y="94" class="dsub">+ 锁页主机内存 26–27 GiB</text>
+<line x1="158" y1="125" x2="206" y2="75" class="dline" marker-end="url(#ar)"/>
+<line x1="302" y1="102" x2="302" y2="144" class="dline" marker-end="url(#ar)"/>
+<line x1="392" y1="181" x2="464" y2="181" class="dline dash" marker-end="url(#ar)"/>
+<line x1="470" y1="165" x2="398" y2="120" class="dline dash" marker-end="url(#ar)"/>
+<line x1="392" y1="172" x2="464" y2="92" class="dline" marker-end="url(#ar)"/>
+<text x="180" y="92" class="dsub">/v1/chat/completions</text>
+<text x="312" y="128" class="dsub">逐条转发 127.0.0.1:8081/v1</text>
+<text x="392" y="140" class="dsub">控制 apply/restart/stop</text>
+<text x="392" y="228" class="dsub">只读 /v1/status · /health · /metrics 必须绕开代理直连引擎</text>
+</svg>
+</div>
+
+<p>文字版：</p>
+<pre><code>客户端  ──→  0.0.0.0:8080   aifs 代理（排队 / 限流 / 优先级）
+                   │  只转发 /v1/chat/completions 与 /v1/models
+                   ↓
+             127.0.0.1:8081   Strata 引擎（对外不可见）
+                   ↓
+             RX 7900 XTX（24 GB 显存）+ mlock 主机内存（约 26–27 GiB）
+
+             0.0.0.0:8460    server-panel  ── 旁路直连 8081（控制和状态都要绕开代理）</code></pre>
+
+<h3>真机取证：谁在监听</h3>
+<pre><code>$ ss -ltnp | grep -E ':808[0-9]|:8460'
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port  Process
+LISTEN 0      511          0.0.0.0:8080       0.0.0.0:*    users:(("node",pid=&lt;PID&gt;,fd=21))
+LISTEN 0      256        127.0.0.1:8081       0.0.0.0:*    users:(("python",pid=&lt;PID&gt;,fd=11))
+LISTEN 0      511          0.0.0.0:8460       0.0.0.0:*    users:(("node",pid=&lt;PID&gt;,fd=22))</code></pre>
+
+<h3>一条条可复制的验证命令</h3>
+<p>装完之后逐条跑，每条后面写了「应当看到什么」。</p>
+
+<ol class="checks">
+<li><b>三个监听在不在</b>
+<pre><code>ss -ltnp | grep -E ':(8080|8081|8460)'</code></pre>
+<span class="expect">应当：</span>三行 LISTEN；8080 与 8460 是 <code>0.0.0.0</code>，8081 必须是 <code>127.0.0.1</code>。8081 若绑在 0.0.0.0，说明引擎模板里的 <code>host</code> 没改对（见坑 D5：只改生成物会被 apply 覆盖回去）。</li>
+
+<li><b>确认监听者真的是那两个进程</b>（<code>/proc/&lt;pid&gt;/cmdline</code> 是 NUL 分隔，必须先 <code>tr</code>，见坑 A5）
+<pre><code>tr '\0' ' ' &lt; /proc/&lt;8080-pid&gt;/cmdline
+tr '\0' ' ' &lt; /proc/&lt;8081-pid&gt;/cmdline</code></pre>
+<span class="expect">应当分别看到：</span><code>…/aifs/dist/cli.js --config …/config.json</code> 和 <code>…/.venv/bin/python -m serve.server --engine strata --config …/panel-cfg/orig-full.json --host 127.0.0.1 --port 8081</code>。</li>
+
+<li><b>模型可见（走公开入口）</b>
+<pre><code>curl -s -H "Authorization: Bearer &lt;API_KEY&gt;" http://127.0.0.1:8080/v1/models | head -c 400</code></pre>
+<span class="expect">应当：</span>返回里能看到在用的 model 名，且 <code>context_window</code> 是 <code>1048576</code>。</li>
+
+<li><b>引擎只在回环（从局域网另一台机器上打）</b>
+<pre><code>curl -m 3 http://&lt;LAN_IP&gt;:8081/v1/models   # 应当 connection refused（curl exit 7）
+curl -m 3 http://&lt;LAN_IP&gt;:8080/v1/models   # 应当 200</code></pre>
+<span class="expect">这两条一起构成收口证据。</span>如果 8081 从外面也能通，那么排队 / 鉴权 / 审计全被旁路了。</li>
+
+<li><b>服务是不是 systemd 管着的</b>
+<pre><code>systemctl is-active fairshare-ai.service server-panel.service
+systemctl show fairshare-ai.service -p MainPID -p ActiveEnterTimestamp</code></pre>
+<span class="expect">应当：</span>两个 <code>active</code>；<code>MainPID</code> 与第 2 条查到的 8080 监听 PID 一致。<b>不要信 <code>data/proxy.pid</code></b>（见坑 A4，那个文件会腐烂一个世代）。</li>
+
+<li><b>状态实时读数（别用面板首页）</b>
+<pre><code>curl -s http://127.0.0.1:8460/api/fairshare/state
+curl -s http://127.0.0.1:8080/__status</code></pre>
+<span class="expect">说明：</span>面板首页的 <code>queued</code> / <code>inflight</code> 来自 10 秒一次的 probe 缓存，会有滞后（见坑 C3）；要实时值打这两个即时路由。非回环读状态要么带 <code>&lt;ADMIN_TOKEN&gt;</code>，要么显式把 <code>admin.protectStatus</code> 设为 false。</li>
+</ol>
+
+<h3>端口号写死在几处（改端口必须全部对齐）</h3>
+<ul>
+<li>引擎<b>模板两份</b>：<code>qwen4.json</code> 与 <code>qwen4-ad.json</code> 的 <code>host</code> / <code>port</code>。面板每次 apply/restart 都会用「模板 + 资源画像」重新生成 <code>panel-cfg/&lt;variant&gt;-&lt;profile&gt;.json</code>，<b>只改生成物会被下一次 apply 覆盖</b>；而画像只 patch 那 8 项（vramReserveMib / maxContext / kvResident / convSlots / convCacheMib / prefill / spec / specMinP），<b>不碰 host/port</b>，所以端口只有模板一个来源。</li>
+<li>代理的 <code>config.json</code>：<code>listenPort</code> 与 <code>upstream.baseUrl</code>。</li>
+<li>面板模块 <code>server/modules/fairshare.js</code> 里的 3 处常量。</li>
+<li>面板 <code>config.json</code> 的 <code>strata.baseUrl</code>——必须指引擎本体 <code>http://127.0.0.1:8081/v1</code>，<b>不能指代理</b>：代理只实现 <code>/v1/chat/completions</code> 与 <code>/v1/models</code>，其余 <code>/v1/*</code> 一律 501，面板要的 <code>/v1/status</code>、<code>/health</code>、<code>/metrics</code> 走代理一条都拿不到。</li>
+</ul>
+<p>改完的正确性核验方式：拿改前备份和新生成的 <code>panel-cfg/orig-full.json</code> 做掩码 diff，<b>差异应当恰好只有 <code>port</code> 和 <code>host</code> 两行</b>。</p>
+</section>
+
+<section id="deploy">
+<h2>三、部署步骤（照做能跑）</h2>
+
+<p>下面是一条从零到「出模型」的有序清单。路径统一写成 <code>/srv/llm/…</code>、用户统一写 <code>llm</code>，你换成自己的即可；<b>端口号、参数名、文件名、日志原文保持真实</b>，因为复现要逐字对。</p>
+
+<h3>步骤 0 · 系统前置（三分钟）</h3>
+<pre><code># 锁页上限：引擎要把专家 arena 和完整 K/V 锁在物理内存里，上限不是 unlimited 就起不来
+sudo systemctl edit --force --full llm-memlock-limit.conf 2>/dev/null || true
+# 或者直接给用户/服务放开：
+ulimit -l                 # 期望输出 unlimited
+sudo loginctl enable-linger llm   # 可选
+
+# 确认内核支持 mlock2(MLOCK_ONFAULT)（ROCm 的专家 arena 靠它防页面被迁移）
+uname -r</code></pre>
+<p><span class="expect">为什么先做这步：</span>验收指纹第五条是 <code>host memory lock … limit unlimited</code>。如果这里 <code>ulimit -l</code> 是 64 KB 之类的值，启动日志会直接给你 <code>N failures</code>，而不是悄悄降级。</p>
+
+<h3>步骤 1 · 取引擎（社区 fork 自搭）</h3>
+<p>用的是社区 fork <b>Strata-rdna3</b> 的自编译版，<b>不是官方发行包</b>。这台机器上的现实做法是「仓库 + 独立 build 目录」，要试新版本就开 worktree，<b>生产二进制永不原地覆盖</b>。</p>
+<pre><code>mkdir -p /srv/llm/strata-src &amp;&amp; cd /srv/llm/strata-src
+git clone &lt;Strata-rdna3 仓库地址&gt; Strata-rdna3
+cd Strata-rdna3
+
+# ROCm 不装系统包，用 venv 里的 pip SDK
+python3.12 -m venv .venv
+.venv/bin/pip install &lt;rocm sdk 相关包&gt;   # 装完应出现：
+#   .venv/lib/python3.12/site-packages/_rocm_sdk_devel/
+#   .venv/lib/python3.12/site-packages/_rocm_sdk_core/
+#   .venv/lib/python3.12/site-packages/_rocm_sdk_libraries_gfx110X-dgpu/
+
+cmake -B build-q4lite -DSTRATA_GEOMETRY=q4_lite   # 这个开关必须加
+cmake --build build-q4lite -j"$(nproc)"
+./build-q4lite/strata --version   # 记下版本戳，后面跨版本比数据要用</code></pre>
+<div class="warnbox">
+<p><b>编译期唯一的硬坑：</b><code>-DSTRATA_GEOMETRY=q4_lite</code> 不加，会按默认 <code>flash_next</code> 几何（2560 维 / 640 ffn / 48 层 / 512 专家）编，启动直接报 <code>native experts: expert geometry is not whole blocks</code>。这份 Qwen4-35B-A3B 是 q4_lite 形状（2048 / 512 / 40 层 / 256 专家）。</p>
+<p><b>hipBLASLt：</b>100200 要配对应的调优表文件，放在二进制旁 <code>tuning/</code> 或设 <code>STRATA_HIPBLASLT_TUNING</code>。</p>
+<p><b>要 A/B 新版本时：</b>用 worktree 另开一棵树、另起一个 build 目录（本机实例：<code>Strata-v210/build-v210/strata</code>，增量编译约 4 分钟），实验臂用独立端口（本机用 <code>8095</code>）跑，别在生产口上试。<b>不同版本二进制的内嵌版本戳不同</b>（生产 <code>f37edc6a</code> 既不等于 v2.0.2 也不等于 v2.1.0），所以跨版本的速度<b>只能并列展示，不能相除</b>。</p>
+</div>
+
+<h3>步骤 2 · 取权重：分片 + prepared/trunk40 成品表</h3>
+<p>引擎要的不是「一个模型目录」，而是<b>四类东西</b>，各自的路径都写死在模板 JSON 里：</p>
+<table>
+<thead><tr><th>角色</th><th>模板字段</th><th>真机路径（已泛化）</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>量化 pack（含 tokenizer）</td><td><code>--pack</code> · <code>tokenizer</code></td><td><code>/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ud-iq4_xs</code></td><td>专家槽单价随 pack 变（审查版约 1.625 MiB/槽，AD pack 约 1.734 MiB/槽）</td></tr>
+<tr><td>主干成品表（trunk40）</td><td><code>--native</code> · <code>--native-dense-gguf</code> · <code>vision.model</code></td><td><code>/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf</code></td><td>三处指向<b>同一个文件</b>。引擎加载的是 prepared/trunk40 成品表，不是原始分片</td></tr>
+<tr><td>专家路由画像</td><td><code>--expert-profile</code></td><td><code>…/models/qwen4-35b-a3b/expert-profile-40x256.bin</code></td><td>40 层 × 256 专家</td></tr>
+<tr><td>PLE / Engram 表源</td><td><code>--ple-gguf</code></td><td><code>…/models/qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf</code></td><td><b>红线：这个分片是表源，清磁盘时不能删</b>（AD 线对应 <code>…-UD-Q5_K_XL-00002-of-00002.gguf</code>）</td></tr>
+<tr><td>MTP 草稿头</td><td><code>--mtp</code></td><td><code>…/models/qwen4-35b-a3b/mtp-rt</code></td><td>AD 线是 <code>…/prepared/AD-Uncensored-IQ4_XS/mtp-rt-blk40</code>（注意 blk40 后缀不同）</td></tr>
+<tr><td>视觉塔</td><td><code>vision.mmproj</code></td><td><code>…/models/qwen4-35b-a3b/mmproj-BF16.gguf</code></td><td>视觉可执行文件在 <code>…/components/shapes/q4_lite/engine/…/strata-vision[-hip]</code>，属 components，<b>是视觉二进制，不是可删的模型分片</b></td></tr>
+</tbody>
+</table>
+
+<pre><code># 通用下载法（源名/镜像端点自己填，本站不代指任何第三方下载地址）
+export HF_ENDPOINT=&lt;你探测到的可用镜像&gt;      # 国内直连官方源经常返空或断流
+huggingface-cli download &lt;repo&gt; &lt;文件&gt; --local-dir /srv/llm/.local/share/strata/Strata-data
+# 或分片目录整包：
+git lfs install &amp;&amp; git clone &lt;repo&gt; &lt;目录&gt;
+
+# 落盘后必须校验：分片数量与 sha256，缺一块引擎会在加载 native pack 时报整块不匹配
+sha256sum /srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/*.gguf | tee sha256.txt</code></pre>
+<div class="warnbox">
+<p><b>下载链路的两条真账（都有更正历史）：</b></p>
+<ul>
+<li>「服务器连不上 GitHub，必须在 Windows 下 tar 包再 scp 上去」——<b>这条已作废</b>，2026-12-29 核实 <code>git ls-remote</code> 可直连。</li>
+<li>同期仍然成立的一条：<b>HF 侧 API 会返空</b>，下模型包这条链路<b>仍需逐源探测</b>（先探镜像端点可达，再决定用哪个 <code>HF_ENDPOINT</code>）。</li>
+</ul>
+</div>
+
+<h3>步骤 3 · 引擎模板 JSON 的关键字段</h3>
+<p>完整实物见 <a href="#configs">配置附录</a> 的 <code>configs/engine-qwen4-orig.json</code>。这里逐项解释<b>为什么是这个值</b>。真实生产 args 共 18 个开关，逐字如下（<b>注意：没有 <code>--schedule</code></b>，别以为有）：</p>
+<pre><code>--pack &lt;packs/qwen4-35b-a3b-ud-iq4_xs&gt;
+--native &lt;models/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf&gt;
+--native-dense-gguf &lt;同上，同一个文件&gt;
+--ple-gguf &lt;models/qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf&gt;
+--expert-profile &lt;models/qwen4-35b-a3b/expert-profile-40x256.bin&gt;
+--expert-cache 10240
+--prefill 32768
+--max-context 1048576
+--kv int8
+--kv-resident 49152
+--pcie-frac 0
+--vram-reserve-mib 640
+--mtp &lt;models/qwen4-35b-a3b/mtp-rt&gt;
+--spec 3
+--spec-min-p 0.5
+--conversation-cache-mib 24576
+--conversation-cache-slots 12
+--vision
+--ple-io mmap
+--conversation-cache-min-free-mib 3072</code></pre>
+
+<table>
+<thead><tr><th>字段</th><th>值</th><th>为什么</th><th>改错会怎样</th></tr></thead>
+<tbody>
+<tr><td><code>--expert-cache</code></td><td><code>10240</code>（写死，不用 auto）</td><td>10240 = 这份 pack 的专家总数（q4_lite：40 层 × 256 专家的槽位空间）。写死是为了<b>不让引擎按剩余显存自己砍槽位</b>。日志指纹应为 <code>expert cache 10240 slots, 16.25 GiB of VRAM</code></td><td>被砍掉的那部分专家每次路由回 CPU/RAM 算，日志表现为 <code>routed entries per window: CPU 32.3%</code>，直接砍解码速度。<b>注意「写了 10240」不等于「拿到 10240」</b>：在 <code>native_pack + profile</code> 分支仍会裁到 <code>min(请求槽位, free − vram-reserve − pipe_first)</code>，必须核对启动日志的 slots 行和 <code>WARNING: the expert cache holds N of the model's 10240 experts</code></td></tr>
+<tr><td><code>--max-context</code> + <code>--kv int8</code> + <code>--kv-resident</code></td><td><code>1048576</code> · <code>int8</code> · <code>49152</code></td><td>这三项合起来是<b>流式 KV</b>：完整 K/V 常驻锁页主机内存，显存里那 49152 格只是缓存柜，缺失块走 CLOCK 二次机会换入。49152 是实测甜点，它是「1M 窗口 KV 块显存命中率 99.8%」的来源</td><td>往下砍不划算：降到 32768 只多回几百 MiB 显存，赔的是命中率；且有硬下限约 <code>32832</code>，再低退化。成本：每 1024 格约 1.24 MiB，48K 比 32K 贵约 20 MiB，另有 <code>pinned = cells × 10560 B</code></td></tr>
+<tr><td><code>--vram-reserve-mib</code></td><td><code>640</code></td><td>刹车片：引擎按 <code>free − reserve</code> 倒推能给专家池多少。实测这台机器全加载后稳态 <code>free</code> 只有 <b>698 MiB</b>，与 640 只差 58 MiB</td><td>调低就是把自己贴到红线上（作者另一口径说 512 也测过，对应风险是 #2065 的换页告警）；batch 场景作者建议抬到 704 左右。这条也意味着<b>该配置已无余量再往显存里加东西</b></td></tr>
+<tr><td><code>--spec</code> / <code>--spec-min-p</code> / <code>--mtp</code></td><td><code>3</code> / <code>0.5</code> / <code>mtp-rt</code></td><td>七臂 A/B 定的：<code>--spec 3</code> 相对不开净赢 +4–6%，机制层逐项对照 35:0 全胜；<code>0.5</code> 是草稿 token 的最低接受概率闸门</td><td><code>--spec 2</code> 在接受率 ≥ 0.88 的高重复内容上反而输 5–13%，盈亏平衡点 acc2 ≈ 0.883。<code>--spec 4</code> <b>本机未测</b>，是唯一没关的口。独立草稿器 DFlash2 换 MTP 全面更差（见实测账本）</td></tr>
+<tr><td><code>--ple-io mmap</code></td><td><code>mmap</code></td><td>PLE/Engram 那张约 10.7–14.3 GiB 的表，默认策略是「空闲 RAM 够就锁成 ram」，一锁<b>不可回收</b>。显式 mmap 把它解锁，让位给 KV 池和会话快照</td><td>不写它：整机 <code>MemAvailable</code> 只剩十几 GiB（去审查线日志 <code>PLE table locked in RAM (--ple-io ram) in 8.3 s</code>，14.3 GiB 直接锁死）。写了它：1M 会话快照能存下来，恢复 TTFT 9.8 s、埋在 2%/50%/97% 深度的三个暗号 100% 一字不差。代价是 PLE 走文件映射，冷读 I/O 多一些</td></tr>
+<tr><td><code>--conversation-cache-mib</code> / <code>-slots</code> / <code>--conversation-cache-min-free-mib</code></td><td><code>24576</code> / <code>12</code> / <code>3072</code></td><td>会话快照池（前缀复用）。前缀复用是<b>唯一能压 1M 冷启动（约 175–220 s）的杠杆</b>：实测 262K 的 TTFT 从 51.6 s 掉到 1.4 s。<code>min-free 3072</code> 是主机内存地板，低于它就不再收新快照</td><td>这三项要和 <code>--ple-io mmap</code> 一起进才有地方放。已作废的误报：「显式 <code>24576</code> 在新版本会被压到约 15 GiB」是<b>错的</b>——引擎源码注释原话 <em>An explicit value, 0 included, is never touched</em>，那套 quarter 预算只在没显式传值时生效</td></tr>
+<tr><td><code>--vision</code> + <code>vision.gpu</code></td><td>开启 + <code>true</code></td><td>视觉塔放 GPU 才有完整多模态；这台机器上它是显存账里最贵的一项（约 951 MiB 级）</td><td>并发实验臂全靠 <code>vision.gpu=false</code> 腾出那 1.6 GiB，<b>生产装不下</b>。另：AD 线视觉本来就在 CPU，「卸载能腾 951 MiB」这条在 AD 线上无钱可扣（见坑 B6）</td></tr>
+<tr><td><code>--pcie-frac 0</code></td><td><code>0</code></td><td>原版线带着的项（去审查线没有）</td><td>—</td></tr>
+<tr><td><code>--prefill</code></td><td><code>32768</code></td><td>单块 prefill 预算。注意它会在专家缓存分配<b>之前</b>先划走 <code>pair_scratch = 16384 × 20514 B ≈ 320.46 MiB</code> 显存——这正是要配 <code>STRATA_PA_PAIR=0</code> 的原因</td><td>—</td></tr>
+<tr><td>env <code>STRATA_PA_PAIR=0</code></td><td><code>0</code></td><td>直接省掉那 320 MiB pair 缓冲，运行时走备选的 <code>launch_wmma</code> 单查询张量核路径。实测对 prefill 影响约 2–5%，落在重复波动范围内——在 free 只剩 698 MiB 的机器上等于白捡</td><td>早期「关它 prefill 掉 12%」的结论<b>已作废</b>：那是同批实验混进 <code>--mmap-experts</code> 的锅</td></tr>
+<tr><td>env <code>STRATA_NO_ARENA_THP=1</code> · <code>GPU_MAX_HW_QUEUES=16</code></td><td>照抄</td><td>来自 fork 作者的环境开关，本机沿用后实测稳定，属「跟着作者跑过就留住」的项，不是本机逐个 A/B 出来的。三项一起构成生产 env 三件套</td><td><code>GPU_MAX_HW_QUEUES</code> 两条线不同值：原版线 16、去审查线 6。作者注 gfx1200/1201 上「5 队列比 16 队列省 2–3.6%」，<b>未在本机 gfx1100 验证</b></td></tr>
+</tbody>
+</table>
+
+<p class="note"><b>去审查变体（<code>qwen4-ad.json</code>）是另一套参数，不是「同参数换模型」。</b><code>--expert-cache auto</code>、<code>--max-context 131072</code>、<code>--kv-resident 4096</code>、<code>--vram-reserve-mib 16384</code>（留 16 G 给 ComfyUI 出图）、conv-cache <code>8192</code>/<code>4</code>、没有 <code>--pcie-frac</code>、没有 <code>--ple-io mmap</code>、没有 <code>--conversation-cache-min-free-mib</code>、<code>vision.gpu=false</code>、env 只有 <code>GPU_MAX_HW_QUEUES=6</code>。两条线的账不能互搬。</p>
+
+<h3>步骤 4 · 启动与托管</h3>
+<p>三条路都可行，选一条即可。共同点：<b>引擎的启动命令由模板 JSON 决定，端口/host 也在那份 JSON 里。</b></p>
+
+<h4>4a · 最小可用法（自写一个 ctl 脚本，先跑通）</h4>
+<pre><code># 关键：不要让引擎落在你 SSH 会话的 cgroup 里，否则会话一回收进程就死（坑 A2）
+sudo systemd-run --quiet --scope --unit=strata-8081 \
+  -- /srv/llm/strata-src/Strata-rdna3/.venv/bin/python -m serve.server \
+     --engine strata --config /srv/llm/strata-rdna3/qwen4.json \
+     --host 127.0.0.1 --port 8081</code></pre>
+<p>要常驻、并且要被面板「按需拉起/切换/杀掉」，就照这台机器的做法：<b>面板的所有长任务走 <code>sudo → systemd-run --quiet --scope → sudo -u &lt;用户&gt;</code> 链路</b>，让进程落进独立的 scope cgroup。理由很硬：如果引擎落在 <code>server-panel.service</code> 的 cgroup 里，那么 <code>systemctl restart server-panel</code> 会顺手把用户的模型服务一起带走。<code>systemd-run</code> 不可用时降级为直接启动。</p>
+
+<h4>4b · 排队代理用 systemd 单元（推荐，可复制）</h4>
+<pre><code># /etc/systemd/system/fairshare-ai.service（与真机逐字节相同，仅路径泛化）
+[Unit]
+Description=FairShare (aifs v0.2.0) request scheduling proxy on :8080
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=llm
+WorkingDirectory=/srv/llm/aifs
+ExecStart=/usr/bin/node /srv/llm/aifs/dist/cli.js --config /srv/llm/fairshare-ai/config.json
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fairshare-ai
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+<p><span class="expect">为什么是 <code>Restart=always</code> 而不是 <code>on-failure</code>：</span>代理收到 SIGTERM 是<b>优雅退出、exit code 0</b>，<code>on-failure</code> 判定为「它自己好好退的」，于是永不拉起（实测卡死在 <code>inactive</code>）。改成 <code>always</code> 后崩溃能自愈，而<b>人工 <code>systemctl stop</code> 仍然是真停</b>。日志唯一可信来源：<code>journalctl -u fairshare-ai</code>。</p>
+<p><span class="expect">为什么不能手工 <code>setsid nohup</code> 起：</span>非交互 SSH 起的进程会归进 <code>session-&lt;n&gt;.scope</code>，<code>setsid</code> 只脱离控制终端、<b>不脱离 systemd 的 session cgroup</b>，SSH 会话一销毁就被连带带走（坑 A2）。</p>
+
+<h4>4c · 用面板托管</h4>
+<p>面板的 <code>strataCtl</code> 配置里有 <code>variants</code>（orig / uncensored 两个模板）+ <code>profiles</code>（full / aux 两套资源画像）+ <code>presets</code>（三个模式），动作集合<b>只有三个分支：<code>apply</code> / <code>restart</code> / <code>stop</code>——没有 <code>start</code>，想「起引擎」用 <code>restart</code></b>：</p>
+<pre><code>curl -s -X POST http://127.0.0.1:8460/api/strata-ctl/action \
+  -H 'Content-Type: application/json' \
+  -d '{"action":"restart","variant":"orig","aux":"none"}'</code></pre>
+<p>本机 localhost 免鉴权，且 <code>restart</code> 不动 8460 的 PID。生效的是「生成物」<code>panel-cfg/orig-full.json</code>而不是模板，但<b>持久修改必须写进两个模板</b>（坑 D5）。面板自身的 <code>config.json</code> 和代理的 <code>clientKeys</code> 等分区是 <b>mtime 热加载</b>的，改完不用重启面板进程；引擎参数改完必须走 apply。</p>
+
+<div class="warnbox">
+<p><b>停服怎么停都不安全的一件事：</b>引擎侧 <code>server.pid</code> 记的是 <code>serve.server</code> 的<b>外壳 bash</b>，而这个 bash 的 PGID 曾与 8460 面板的 node <b>在同一个进程组</b>（PGID <code>650773</code>）。所以<b>严禁按进程组杀</b>（<code>kill -- -PGID</code> / <code>os.killpg</code> / <code>pkill -f</code> / <code>killall</code>）——组信号会连坐把面板一起打死，这台机器上真出过两次。停服一律：精确单 PID（发信号前核对 <code>/proc/&lt;pid&gt;/</code> 的 starttime + cmdline），或走面板 API。顺带：<code>strata-ctl.sh</code> 自己的 stop 逻辑里有一条「超时后用 <code>kill -TERM -- -$pid</code> 升级杀进程组」的兜底分支，不要在生产改端口/改启动方式时把 PID 写成一个和面板共享 PGID 的值。</p>
+</div>
+
+<h3>步骤 5 · 客户端接入（OpenAI 兼容）</h3>
+<p>新开一个客户端只要三件事：</p>
+<ol>
+<li><b>baseUrl 指代理</b>：<code>http://&lt;LAN_IP&gt;:8080/v1</code>（本机就 <code>http://127.0.0.1:8080/v1</code>）。鉴权 <code>Bearer &lt;API_KEY&gt;</code>，这个 key 必须在代理配置的 <code>clientKeys</code> 里有等值条目（该分区热加载，加完不用重启代理）。示例 key 形态写 <code>sk-xxxxxxxx</code>。</li>
+<li><b>model 名用引擎在报的那个</b>：<code>qwen4-35b-a3b-ud-iq4_xs</code>（去审查线是 <code>qwen4-35b-a3b-ad-uncensored-iq4_xs</code>）。以 <code>GET /v1/models</code> 的返回为准。</li>
+<li><b><code>max_tokens</code> 要给够</b>：这是最常见的<b>假故障</b>。这是推理模型，额度先被 <code>reasoning_content</code> 吃掉；给 64 这种小值时返回会是 <code>finish_reason: "length"</code> 且 <code>content</code> 为 <code>null</code>，看着像代理坏了，其实是额度被思考用光（坑 A6）。测试请求至少 <code>1024</code>，生产口径给到 <code>131072</code> 级别并开 <code>stream=true</code> + <code>stream_options.include_usage=true</code>。</li>
+</ol>
+<pre><code>curl -s http://127.0.0.1:8080/v1/chat/completions \
+  -H "Authorization: Bearer &lt;API_KEY&gt;" -H 'Content-Type: application/json' \
+  -d '{
+    "model": "qwen4-35b-a3b-ud-iq4_xs",
+    "max_tokens": 1024,
+    "stream": true,
+    "stream_options": {"include_usage": true},
+    "messages": [{"role":"user","content":"用三句话解释 MoE 为什么省带宽"}]
+  }'</code></pre>
+<p>其它已知约束：代理只转发 <code>/v1/chat/completions</code> 与 <code>/v1/models</code>，其余 <code>/v1/*</code> 返回 501；上游非 2xx（含 429）<b>原样透传，代理不做内部重试吸收</b>，所以「打到上限就吃 429」是设计行为；调度语义是 <code>concurrency = 1</code>、排队超时 <code>maxQueueWaitMs = 180000</code>（3 分钟）。</p>
+</section>
+
+<section id="aifs">
+<h3>3.6 可选组件：排队层 aifs</h3>
+
+<p><b>这一层不是必需的。</b>只用一个客户端、或者你能接受请求在引擎上互相排队等待，直接连引擎（<code>127.0.0.1:8081/v1</code>）就够了。它解决的问题是另一类：这台机器上同时挂着多个 agent 会话（桌面客户端 + 几个 CLI worker），每个都发 15–31 万 token 的长请求。引擎的 <code>concurrency=1</code> 是硬事实（上一节已经证明多槽在这块卡上亏），那么「谁先答、谁能插队、谁被饿死、谁在等工具时把槽让出去」就必须有个地方管。把这件事放在 HTTP 层，而不是塞进引擎的 batch 分支——是本机最后定下来的形状。</p>
+
+<p>它是一个 OpenAI 兼容的转发代理（TypeScript，零运行时依赖），监听 <code>0.0.0.0:8080</code>，只转发 <code>/v1/chat/completions</code> 与 <code>/v1/models</code>，其余 <code>/v1/*</code> 返回 501；上游非 2xx（含 429）原样透传，不做内部重试吸收。调度语义四条：并发硬上限 <code>C=1</code>；<b>非抢占</b>；工具调用回来的请求（<code>role: tool</code>）提级到最高层但不踢人；<b>等工具的会话不占名额</b>（立即换手给别的请求）；同级纯 FIFO + 每 10 s 老化升一级防饥饿。配置分区的语义、字段名和一份能直接改的样例见 <a href="#configs">配置附录</a> 的 <code>configs/proxy-config.example.json</code>。</p>
+
+<p>项目仓库：<b>https://github.com/Pasumao/aifs</b>（含 systemd 单元模板与配置样例）。本站不展开它的实现，只交代它在拓扑里的位置：<b>8080 = 这层，8081 = 引擎，8460 = 面板</b>；面板的状态与控制必须旁路直连 8081，因为代理没实现那些路由。6.4 节那张简表是它的一次真实负载实测。</p>
+</section>
+
+<section id="fingerprint">
+<h2>四、验收指纹（怎么确认装对了）</h2>
+
+<p>这一节是给复现者自检用的，也是这份实录里性价比最高的一段：<b>五条引擎启动日志，数字必须逐字对上</b>。对不上不是「差不多就行」，每一条都直接指向一个具体的错法。</p>
+
+<table>
+<thead><tr><th>#</th><th>必须逐字出现的日志</th><th>对不上说明什么</th></tr></thead>
+<tbody>
+<tr>
+<td>1</td>
+<td class="logline">n_ctx 1048576</td>
+<td>不是 <code>1048576</code> → 你改的是生成物 <code>panel-cfg/*.json</code>，被下一次 apply 覆盖回模板值了（坑 D5）；或者 <code>--max-context</code> 落在没改的那份模板上。两条模板（<code>qwen4.json</code> / <code>qwen4-ad.json</code>）都要改。</td>
+</tr>
+<tr>
+<td>2</td>
+<td class="logline">expert cache 10240 slots, 16.25 GiB of VRAM</td>
+<td>槽数 &lt; 10240 → 引擎按剩余显存自己裁了（<code>native_pack + profile</code> 分支会算 <code>min(请求槽位, free − vram-reserve − pipe_first)</code>）。同时日志里会出现 <code>WARNING: the expert cache holds N of the model's 10240 experts</code>，被裁掉的专家每次路由回 CPU 算，表现为 <code>routed entries per window: CPU 32.3%</code>。<b>GiB 数 ≠ 16.25 但槽数 = 10240</b> → 你用的 pack 不是同一份：专家槽单价随 pack 变（审查版约 1.625 MiB/槽 = 16.25 GiB；AD pack 约 1.734 MiB/槽 = 17.34 GiB）。</td>
+</tr>
+<tr>
+<td>3</td>
+<td class="logline">698 MiB of VRAM free with everything loaded</td>
+<td>这台机器全加载后的稳态余量，和 <code>--vram-reserve-mib 640</code> 只差 <b>58 MiB</b>。明显低于 640 → 你已经把预留吃穿，运行期会撞换页/图捕获失败；明显高于 698 → 说明有东西没驻进去（最常见是视觉塔没上 GPU，或专家被裁），回头查第 2 条。</td>
+</tr>
+<tr>
+<td>4</td>
+<td class="logline">KV streaming: 49152 of 1048576 cells per QSA layer in VRAM … 10.31 GiB of pinned RAM</td>
+<td><code>49152</code> 不对 → <code>--kv-resident</code> 没生效（同样是被 apply 覆盖或写错模板）。<code>10.31 GiB</code> 是<b>一份 1M 会话按上限一次性锁死</b>的完整 K/V，它出现就意味着流式 KV 这条路走通了。低于此值通常是 <code>--kv int8</code> 没写或 <code>--max-context</code> 不是 1M。</td>
+</tr>
+<tr>
+<td>5</td>
+<td class="logline">host memory lock: 138 blocks, 12.35 GiB locked, 0 failures, VmLck 16.25 GiB, limit unlimited</td>
+<td><code>failures</code> 非 0 → 锁页上限没放开（回到步骤 0 的 <code>ulimit -l</code>）或内存真的见底。<code>limit</code> 不是 <code>unlimited</code> → systemd 侧没配 memlock。<b>加并发槽时这行会涨</b>：实测加并发后从 <code>12.35 GiB</code> 涨到 <code>18.02 GiB</code>，那正是「并发槽本来就是流式 KV、完整 K/V 落在锁页内存」的证据。</td>
+</tr>
+</tbody>
+</table>
+
+<h3>还要顺手核对的三件（形态类，不是数字类）</h3>
+<table>
+<thead><tr><th>看什么</th><th>正确形态</th><th>异常形态说明什么</th></tr></thead>
+<tbody>
+<tr><td><code>R4 hit path ON</code> / <code>token graph hit path</code> 两行</td><td><b>必须都在</b></td><td>消失 = 全专家图内直算这条路没了，典型是误加了 <code>--mmap-experts</code>（红线一）。伴随症状：<code>decode waited ~986 ms in ~4102 fetches</code>、prefill 掉到 4.5–5.3K tok/s。</td></tr>
+<tr><td><code>decode expert cache hit rate</code> 这行<b>没打</b></td><td><b>正常，而且是最好的形态</b></td><td>在 <code>req_look=0</code> 的全专家图内直算下不打这行，别当成「没命中」（坑 B2）。真正该看的是上一行那两句。</td></tr>
+<tr><td>专家缺失但命中率仍 100%</td><td>实测缺 373/10240（3.6%）时命中率仍是 100.0%——被挤出去的是冷专家</td><td>但<b>不能外推到让出 20%</b>：热集开始被踢就不是线性损失。</td></tr>
+</tbody>
+</table>
+
+<p class="note"><b>报数纪律（自查一遍）：</b>任何容量表都必须显式标「推算/未实测」，并在真机启动后拿 <code>expert_slots</code>、<code>vram_free_mib</code>、<code>host memory lock</code> 三行日志对账。把推算写进文档而不标注，是最容易被读者当事实拿走的东西。</p>
+</section>
+
+<section id="why">
+<h2>五、为什么这么选</h2>
+
+<h3>5.1 单路 1M，不开 batch：判决与铁证</h3>
+<p><b>TTFT 严格等差就是串行的铁证。</b>生产臂（无 batch）把 2 路请求同时丢进去，第一路和第二路的首字时间是「一份 prefill 的时间」的整数关系，不是并行：</p>
+<table>
+<thead><tr><th>档位（输出口径 256 tok）</th><th>第 1 路 TTFT</th><th>第 2 路 TTFT</th><th>第二路 ≈ 第一路的</th><th>读法</th></tr></thead>
+<tbody>
+<tr><td>2K</td><td>0.505 s</td><td>1.799 s</td><td>≈ 3.6×</td><td>两路各自 prefill ≈ 0.5 s，第二路等的是「自己排队 + 前序整轮」</td></tr>
+<tr><td>16K</td><td>2.712 s</td><td>6.437 s</td><td>≈ 2.4×</td><td>差值 3.7 s ≈ 一份 16K prefill 的墙钟</td></tr>
+<tr><td>64K</td><td>10.51 s</td><td>22.148 s</td><td>≈ 2.1×</td><td>差值 11.6 s ≈ 一份 64K prefill（64K / 5.5K tok/s ≈ 11.6 s）</td></tr>
+<tr><td>256K</td><td>44.625 s</td><td>91.379 s</td><td>≈ 2.0×</td><td>差值 46.8 s ≈ 一份 256K prefill</td></tr>
+</tbody>
+</table>
+<p>档位越大，「第二路 TTFT ≈ 2 × 第一路」越接近严格成立——因为 prefill 时间开始远大于其它固定开销。<b>这就是 prefill 必须串行做完的直接读数</b>：并发没有让第二路早开始，只是让它排队。</p>
+
+<p><b>另一个关键区分（避免把「并发慢」误读成「长上下文会塌解码」）：长上下文塌的是聚合吞吐，不是解码速度。</b>256K 双路时每路解码仍有 <b>211.5 / 212.9 tok/s</b>（v2.1.0 长槽臂，1024 tok 输出口径），掉的是聚合值（17.9 tok/s），瓶颈是串行 prefill 把墙钟吃光。<b>64K / 256K 档的聚合比值崩到 0.82–0.93x，而解码列不崩</b>，正是同一件事的两面。</p>
+
+<p><b>容量账（为什么 1M 只能配 1 路）：</b>1M 会话的 KV 是<b>按上限一次性锁死</b>的——完整 K/V 在锁页主机内存里，一份 1M 会话就是 <b>10.31 GiB</b>。整机 GTT/锁页总额约 <b>31.4 GiB</b>，专家 arena 先吃掉 <b>16.25 GiB</b>。两路 1M 就是 20+ GiB，加上 PLE 锁页，64 GB 内存直接见底、动用 5.5 GiB swap，Strata 主进程被换出 3.6 GiB，然后引擎日志给你这句：<code>the graphics driver paused the GPU for 220861 ms during this request while Linux moved memory the GPU uses</code>——<b>驱动暂停 GPU 220 秒</b>，读入掉到 623 tok/s，31 万 token 的请求 284 秒超时后重试叠加重读，用户视角就是「模型没法用」。所以这条不是调参问题，是账算不过来。</p>
+
+<h3>5.2 每槽单价不是常数（容量账怎么重算）</h3>
+<p>「每槽固定 851 MiB」<b>已作废</b>：那是拿 512K 槽上下文撑出来的值（73 + 524288 × 1550 B ≈ 851 MiB），不是每槽固定成本。<code>session_bytes()</code> 里随槽长线性涨的项不少（page table、索引器池键、RoPE 表、<code>qsa_buffers_bytes</code>），q4_lite 几何下斜率约 <b>1550 B/格</b>，真常数只有约 73 MiB。按槽长重算（原版线口径）：</p>
+<table>
+<thead><tr><th>槽长</th><th>每槽占用（推算自斜率 + 实测锚点）</th><th>pinned（另算）</th></tr></thead>
+<tbody>
+<tr><td>32K</td><td>≈ 453 MiB</td><td><code>cells × 10560 B</code></td></tr>
+<tr><td>512K</td><td>≈ 1181 MiB</td><td>同上</td></tr>
+<tr><td>1M</td><td>≈ 1956 MiB</td><td>同上</td></tr>
+</tbody>
+</table>
+<p>再加两条：<code>--batch-mtp</code> 只多约 <b>33 MiB</b>；<code>--kv-resident</code> 有硬下限约 <b>32832</b>，再低退化。<b>教训：「实测单价」要标它是在哪个自变量取值上测的</b>——把某一点上的总量当常数外推，是容量规划最典型的错法。</p>
+
+<h3>5.3 batch 什么时候真的赚（以及代价）</h3>
+<p>把并发臂按「谁主导墙钟」分开看，结论就清楚了（<b>比值一律是同版本同臂内部比，跨版本只并列</b>）：</p>
+<ul>
+<li><b>prefill 主导（长上下文、短输出）→ batch 一律亏。</b>64K / 256K 档 ≥64K 并发的同版比值全在 <b>0.82–0.93x</b>；256K/2 路聚合 5.5（老线）到 17.9（v2.1.0 长槽臂）。</li>
+<li><b>短上下文 + 短输出 → 只有摊薄收益。</b>2K 档 --batch 2 同版聚合 1.09–1.10x（老线 A2 臂），v2.1.0 的 D2 臂 1.37x；但代价是这条线要求 <code>vision.gpu=false</code> 腾显存，<b>生产装不下</b>。</li>
+<li><b>decode 主导（同配置把输出从 256 换成 1024）才是 batch 的主场。</b>老线 A2d 臂（同 A2 配置，只换请求计划为长输出）2 路同版比值 <b>1.30–1.38x</b>；C4 臂（--batch 4）4 路到 <b>1.85–1.91x</b>——但那臂的 <code>expert-cache</code> 配 10210 被引擎自压到实测 <b>10052</b> 槽（exit 75 协商后重启生效），稳态 free 只剩 <b>312 MiB</b>，已经破了 512 MiB 红线。</li>
+</ul>
+<p>也就是说：<b>唯一能自洽的 batch 收益，要同时付「放弃 1M 窗口 + 放弃全专家驻留 + 显存贴着红线」三笔钱。</b>所以拍板维持单路 1M 串行排队。</p>
+
+<h3>5.4 <code>--spec 3</code> 的净赢与盈亏平衡点</h3>
+<p>七臂等宽对照（同版本、同题配对、<code>--suffix-draft 0</code>）定的：</p>
+<ul>
+<li><b>净赢 +4–6%</b>：spec3 相对 spec2 的步均产出 avg_T 从 1.75 → 2.12（+24.1%，<b>35:0 全胜</b>），每千 token 步数 −13.9%；逐题比值中位 <b>+6.4%</b>（bootstrap 95% [+0.6%, +8.7%]）。合并每题中位 185.0 → 187.9 tok/s（raw p = 0.0376，Holm 校正后 0.113 未过线）——所以<b>速度增益统计上不算硬，机制层（35:0）才是硬证据</b>。</li>
+<li><b>逐档不同</b>：16K +1.7% / 64K +7.8%（唯一 Holm 过线，adj 0.038）/ 256K +0.1%。</li>
+<li><b>盈亏平衡点 acc2 ≈ 0.883</b>（OLS 拟合 spec3−spec2 增益对 spec2 接受率的零点）。acc2 在 0.75–0.85 时 spec3 +8~17%；<b>acc2 ≥ 0.88 的 12 题（占 34%）中位 −5.6%，最差 −13%</b>——高重复内容上开宽反而输。Spearman(spec2 接受率, 增益) = −0.647。逐题择优的天花板也只比固定 spec3 快 2.5%，所以自适应不值得做。</li>
+<li><b>代价</b>：验证窗口 48.3 → 53.5 MiB（+5.2 MiB）；draft 时间 1.18 → 1.80 ms/window（+55%，占窗口总增量的 60%）。</li>
+<li><b>没关的口</b>：<code>--spec 4</code> 本机未测（M4 臂只完成 6 条请求、样本不足，不进任何结论）。风险就是上面那条高重复反输。</li>
+</ul>
+<p>另外试过用独立草稿器 DFlash2 替换 MTP，<b>全面更差</b>：36 对同题配对里 DF2 只赢 1 对，中位差 −26.6 / −24.4 / −26.9 tok·s⁻¹（16K/64K/256K）。根因是 DF2 草稿器只看最后 2048 token（烧在 pack 头，kRing=2064），接受率随上下文单调掉（0.729 → 0.698 → 0.631），而 MTP 窗口 32768 所以持平（0.846 → 0.827 → 0.876）。约 2/3 的落差来自接受率低、1/3 来自 draft 贵约 0.4 ms/window。</p>
+<p class="note"><b>反直觉但必须记住的一条：接受率高 ≠ 快。</b>DF2 spec7 臂接受率 0.6453 是三者最低，整体 decode 239.9 tok/s 却最高；而 D3 接受率 0.7592 与 MTP 的 0.7578 几乎相同，decode 却 217.7 &lt; 229.7。净速度 = 步均产出 ÷（verify + commit/emit + draft）的窗口成本，<b>宽度越大 draft 越贵</b>。</p>
+
+<h3>5.5 prefill 是个常数，唯一的杠杆是前缀复用</h3>
+<p>实测 prefill 稳定在 <b>5700–6200 tok/s</b>，且<b>与并发路数无关</b>（各臂逐流 prefill 都落在这带：S 臂 16K 5980.5、64K 6236.6、256K 5880.5；批量臂逐流也仍是同量级）。含义有两层：</p>
+<ul>
+<li><b>1M 冷启动约 175–220 s 是物理下限</b>（1M ÷ 6000 ≈ 175 s），开 batch 不会让它变快——batch 只是把多份 prefill 排队做。</li>
+<li>能压的只有<b>命中已有前缀</b>：<code>--conversation-cache-*</code> 那三项 + <code>--ple-io mmap</code> 腾出的地方，实测 262K 的 TTFT 从 <b>51.6 s 掉到 1.4 s</b>；1M 会话快照存下来后，恢复 TTFT <b>9.8 s</b>，埋在 2%/50%/97% 深度的三个暗号 100% 一字不差。</li>
+</ul>
+<p>所以面向 agent 长会话的正确优化方向不是「多开几路」，而是<b>把公共前缀做稳、把快照池喂饱</b>。</p>
+
+<h3>5.6 引擎自己也会反对并发</h3>
+<p>按「不减专家 + 槽流式」启动时，进程可能直接以 <b>exit 75 / exit 78</b> 退出。这不是崩溃，是引擎自检判定「流式并发不如排队」后的<b>协商性拒启</b>，把决定权交回给人（只有显式 <code>force_parallel: true</code> 才覆盖）。读成一条建议就好：这套容量账下并发确实不划算（坑 B4）。</p>
+
+<h3>5.7 升级到 v2.1.0 值不值（审计结论）</h3>
+<p>2026-12-30 用 worktree 另编了一份 v2.1.0（约 4 分钟增量编译），与生产二进制对比：净差仅 94 个文件、引擎内嵌版本仍是 0.1.49.1、文档逐字节相同。<b>新增的头条并发功能全部锁在 <code>batch &gt; 1</code> 分支</b>，单路 1M 只拿到「会话快照溢出到 SSD」（默认开）和几项可靠性修复，<b>速度零提升</b>。短上下文实测：2 路聚合仅 1.28x、单路 −38%、KV 命中 99.8% → 60%、16K 崩到 59 tok/s、窗口 routed 全 0%（收益纯是多行摊薄 emit）→ 串行调度仍更优；<code>BATCH_ADAPT</code> 默认翻转在本配置未生效；一个加宽臂被 <code>free ≥ 1500</code> 的预登记闸门正确拦下。<b>另外提醒：生产二进制的版本戳是 <code>f37edc6a</code>，与 v2.0.2 / v2.1.0 标签都不等价——跨版本比值只能并列，不能相除。</b></p>
+</section>
+
+<!-- 本节表格已并入 site-draft/tables.md（另一会话生成的成品账本，表 1–16，生成于 2026-12-30 15:54）。
+     其中「同卡社区参照表」与「作废/未测表」不在 tables.md 内，由 scratch/build_site.py 从 data/bandwidth.json 现渲染。
+     五张图为构建期生成的内联 SVG（数据源 data/concurrency.json、data/bandwidth.json、data/spec-decoding.json）。 -->
+<section id="data">
+<h2>六、实测账本</h2>
+
+<p>三张主账：<b>并发 × 上下文档位</b>、<b>解码带宽上限</b>、<b>投机解码对照</b>，外加跨版本并列、容量账、排队层实测。这张账是要拿来回账的，所以读之前先把口径钉住。机器可读版在 <a href="data/concurrency.json"><code>data/concurrency.json</code></a>、<a href="data/spec-decoding.json"><code>data/spec-decoding.json</code></a>、<a href="data/bandwidth.json"><code>data/bandwidth.json</code></a>、<a href="data/io-scheduler.json"><code>data/io-scheduler.json</code></a>；下面每张表下的「出处」行都指到具体台架与臂名。</p>
+
+<h5>读表前必须知道的 5 条口径（全站通用）</h5>
+<ol class="rules"><li><strong>两条引擎线，跨版本只并列、绝不相除。</strong> 老线 = 生产 8080 二进制内嵌 stamp <code>f37edc6a</code>（v2.0.2 之后的自研分支）；新线 = <code>v2.1.0</code>。上游 <code>3c255bd7</code> 自己明写 "Replies can differ from earlier builds in the last bits"，且两条线的视觉位置、驻留深度、专家单价都不同 —— 减出来的差值没有物理意义。</li><li><strong>三个速度量是三个不同的东西，不许混成一个 tok/s。</strong><ul><li><code>prefill tok/s</code> = prompt token ÷ TTFT（只算读 prompt 那一段）；</li><li><code>decode tok/s</code> = 输出 token ÷（端到端墙钟 − TTFT）（只算解码那一段）；</li><li><code>聚合 tok/s</code> = Σ各路输出 token ÷ 最后一 stream 结束的墙钟（<strong>prefill 与排队时间全额计入分母</strong>）。</li></ul></li></ol>
+<p>长上下文档「聚合塌到 5.5 tok/s」而「decode 仍有 245 tok/s」不是矛盾，是同一个请求的两段。</p>
+<ol class="rules"><li><strong>输出长度口径逐行标注</strong>（256 / 512 / 1024 tok）。同一配置 256 tok 与 1024 tok 的聚合差约 25%，因为短输出的分母里 prefill 占比高。</li><li><strong><code>measured</code> / <code>self_measured</code> 标记。</strong> JSON 里 <code>measured:false</code> = 推算或原文标注未实测；<code>self_measured:false</code> = 社区/他人报告，本机未复核，<strong>只作天花板参照，禁止与本机数字相除</strong>。</li><li><strong><code>‼超档</code></strong> = 该请求 prompt 长度超过该臂的 <code>--batch-context</code> 槽档，实际走的是流式 KV 换页，不是稳态；数字仍列出但不参与"能不能并发"的结论。</li></ol>
+<hr>
+
+<h3>6.1 并发 × 上下文档位</h3>
+<p>三套台架：<b>表 1 老线生产臂 + 批量臂（打生产口 8080 / 实验口 8095）</b>、<b>表 2 老线通道对照与控制组</b>、<b>表 3 v2.1.0 线</b>。列名统一，比值的分母都写在表下方。表 4 把「TTFT 等差即串行」这条铁证单独摊开。</p>
+
+<h6>表1 · 老线（f37edc6a）并发判决主表</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>配置</th><th>档</th><th>流数</th><th>输出 tok</th><th>聚合 tok/s</th><th>逐流 decode tok/s（每遍内部按快→慢）</th><th>TTFT s（首路 → 末路）</th><th>vs 同版单流</th><th>vs 同版串行同流数</th><th>free MiB / 专家槽</th></tr></thead><tbody><tr><th>无 batch（串行基线）</th><td>2K</td><td class="num">1</td><td class="num">256</td><td class="num">191.1</td><td>300；292.5</td><td>0.505；0.455</td><td class="num">1.000</td><td>—</td><td class="num">698 / 10240</td></tr><tr><th>无 batch（串行基线）</th><td>2K</td><td class="num">2</td><td class="num">256</td><td class="num">187.2</td><td>282.7、270.7；282.5、275.9</td><td>0.452 → 1.799；0.446 → 1.824</td><td class="num">0.980</td><td>—</td><td class="num">698 / 10240</td></tr><tr><th>无 batch（串行基线）</th><td>16K</td><td class="num">1</td><td class="num">256</td><td class="num">70.9</td><td>292.5；293.5</td><td>2.712；2.766</td><td class="num">1.000</td><td>—</td><td class="num">698 / 10240</td></tr><tr><th>无 batch（串行基线）</th><td>16K</td><td class="num">2</td><td class="num">256</td><td class="num">69.1</td><td>277.9、276.7；269.6、267.3</td><td>2.76 → 6.437；2.769 → 6.494</td><td class="num">0.974</td><td>—</td><td class="num">698 / 10240</td></tr><tr><th>无 batch（串行基线）</th><td>64K</td><td class="num">1</td><td class="num">256</td><td class="num">21.9</td><td>233.8；244.6</td><td>10.51；10.771</td><td class="num">1.000</td><td>—</td><td class="num">698 / 10240</td></tr><tr><th>无 batch（串行基线）</th><td>64K</td><td class="num">2</td><td class="num">256</td><td class="num">22.1</td><td>251、246.6；263.9、252.9</td><td>10.574 → 22.148；10.575 → 22.201</td><td class="num">1.009</td><td>—</td><td class="num">698 / 10240</td></tr><tr><th>无 batch（串行基线）</th><td>256K</td><td class="num">1</td><td class="num">256</td><td class="num">5.6</td><td class="num">245.8</td><td class="num">44.625</td><td class="num">1.000</td><td>—</td><td class="num">698 / 10240</td></tr><tr><th>无 batch（串行基线）</th><td>256K</td><td class="num">2</td><td class="num">256</td><td class="num">5.5</td><td>244.5、242.5</td><td>45.057 → 91.379</td><td class="num">0.982</td><td>—</td><td class="num">698 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">1</td><td class="num">256</td><td class="num">171.2</td><td>310.6；293.1</td><td>0.839；0.491</td><td class="num">0.896</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">2</td><td class="num">256</td><td class="num">208.05</td><td>176.5、129.9；184、132.4</td><td>0.494 → 1.031；0.495 → 1.036</td><td class="num">1.089</td><td class="num">1.111</td><td class="num">1032 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>16K</td><td class="num">1</td><td class="num">256</td><td class="num">69.15</td><td>308.4；276.3</td><td>2.796；2.86</td><td class="num">0.976</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>16K</td><td class="num">2</td><td class="num">256</td><td class="num">70.4</td><td>173.4、58.5；172.1、59</td><td>2.862 → 5.772；2.859 → 5.758</td><td class="num">0.993</td><td class="num">1.019</td><td class="num">1032 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>30K</td><td class="num">2</td><td class="num">256</td><td class="num">42.75</td><td>172.4、37.7；169.4、38</td><td>5.12 → 10.479；5.177 → 10.406</td><td>无同版分母</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>64K ‼超档</td><td class="num">2</td><td class="num">256</td><td class="num">20.6</td><td>257、253.7</td><td>11.111 → 23.788</td><td class="num">0.941</td><td class="num">0.932</td><td class="num">1032 / 10240</td></tr><tr><td>--batch 2、batch-mtp 关 + 32K 槽</td><td>2K</td><td class="num">1</td><td class="num">256</td><td class="num">176.35</td><td>308.7；297.2</td><td>0.796；0.457</td><td class="num">0.922</td><td>—</td><td class="num">1148 / 10240</td></tr><tr><td>--batch 2、batch-mtp 关 + 32K 槽</td><td>2K</td><td class="num">2</td><td class="num">256</td><td class="num">179.85</td><td>133.6、107；136.4、108.8</td><td>0.451 → 0.947；0.452 → 0.943</td><td class="num">0.941</td><td class="num">0.961</td><td class="num">1148 / 10240</td></tr><tr><td>--batch 2、batch-mtp 关 + 32K 槽</td><td>16K</td><td class="num">2</td><td class="num">256</td><td class="num">68.4</td><td>133.9、54.6；133.7、54.2</td><td>2.716 → 5.509；2.776 → 5.598</td><td class="num">0.964</td><td class="num">0.990</td><td class="num">1148 / 10240</td></tr><tr><td>--batch 2、batch-mtp 关 + 32K 槽</td><td>30K</td><td class="num">2</td><td class="num">256</td><td class="num">42.0</td><td>133.2、35.7；132.1、36.4</td><td>5.033 → 10.288；5.069 → 10.177</td><td>无同版分母</td><td>—</td><td class="num">1148 / 10240</td></tr><tr><td>--batch 4 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">1</td><td class="num">1024</td><td class="num">175.6</td><td>201.9；209</td><td>0.784；0.453</td><td class="num">1.000</td><td>—</td><td class="num">312 / 10052</td></tr><tr><td>--batch 4 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">2</td><td class="num">1024</td><td class="num">240.95</td><td>139.1、126.5；138.6、126.1</td><td>0.455 → 0.954；0.453 → 0.963</td><td class="num">1.372</td><td>—</td><td class="num">312 / 10052</td></tr><tr><td>--batch 4 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">3</td><td class="num">1024</td><td class="num">270.2</td><td>106、96.1、91.3</td><td>0.452 → 1.443</td><td class="num">1.539</td><td>—</td><td class="num">312 / 10052</td></tr><tr><td>--batch 4 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">4</td><td class="num">1024</td><td class="num">329.45</td><td>102.5、101、96.3、93；100.6、95.7、90.8、87.6</td><td>0.449 → 2.045；0.455 → 1.942</td><td class="num">1.876</td><td>—</td><td class="num">312 / 10052</td></tr><tr><td>--batch 4 + --batch-mtp + 32K 槽</td><td>16K</td><td class="num">4</td><td class="num">512</td><td class="num">128.4</td><td>107.5、67.3、49.6、38.9</td><td>2.711 → 11.084</td><td>无同版分母</td><td>—</td><td class="num">312 / 10052</td></tr><tr><td>A2 同配置 + 长输出 1024 tok</td><td>2K</td><td class="num">1</td><td class="num">1024</td><td class="num">199.35</td><td>232.5；247.4</td><td>0.834；0.496</td><td class="num">1.000</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>A2 同配置 + 长输出 1024 tok</td><td>2K</td><td class="num">2</td><td class="num">1024</td><td class="num">267.65</td><td>153.2、141.4；156.3、143</td><td>0.505 → 1.049；0.494 → 1.037</td><td class="num">1.343</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>A2 同配置 + 长输出 1024 tok</td><td>2K</td><td class="num">3</td><td class="num">1024</td><td class="num">261.6</td><td>158.1、147、139.6</td><td>0.493 → 4.363</td><td class="num">1.312</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>A2 同配置 + 长输出 1024 tok</td><td>2K</td><td class="num">4</td><td class="num">1024</td><td class="num">265.8</td><td>162.2、149.5、148.5、141.7；162.1、148.4、147.4、144.4</td><td>0.495 → 4.947；0.498 → 5.108</td><td class="num">1.333</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>A2 同配置 + 长输出 1024 tok</td><td>16K</td><td class="num">4</td><td class="num">512</td><td class="num">116.0</td><td>168.5、165.1、85.3、58.2</td><td>2.818 → 14.489</td><td>无同版分母</td><td>—</td><td class="num">1032 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 512K 槽（手工减专家）</td><td>2K</td><td class="num">1</td><td class="num">256</td><td class="num">146.9</td><td>241.9；215.4</td><td>0.803；0.459</td><td class="num">0.769</td><td>—</td><td class="num">324 / 9784</td></tr><tr><td>--batch 2 + --batch-mtp + 512K 槽（手工减专家）</td><td>2K</td><td class="num">2</td><td class="num">256</td><td class="num">193.1</td><td>153.3、118.4；153.2、118.4</td><td>0.461 → 0.971；0.454 → 0.955</td><td class="num">1.010</td><td class="num">1.032</td><td class="num">324 / 9784</td></tr><tr><td>--batch 2 + --batch-mtp + 512K 槽（手工减专家）</td><td>16K</td><td class="num">2</td><td class="num">256</td><td class="num">68.4</td><td>149.8、54.9；149.4、56.7</td><td>2.713 → 5.686；2.776 → 5.605</td><td class="num">0.965</td><td class="num">0.990</td><td class="num">324 / 9784</td></tr><tr><td>--batch 2 + --batch-mtp + 512K 槽（手工减专家）</td><td>64K</td><td class="num">2</td><td class="num">256</td><td class="num">18.4</td><td>198.4、17.4；210.1、17.5</td><td>11.56 → 26.127；11.735 → 26.043</td><td class="num">0.841</td><td class="num">0.833</td><td class="num">324 / 9784</td></tr><tr><td>--batch 2 + --batch-mtp + 512K 槽（手工减专家）</td><td>256K</td><td class="num">2</td><td class="num">256</td><td class="num">4.5</td><td>199.8、16.6</td><td>52.001 → 109.332</td><td class="num">0.804</td><td class="num">0.818</td><td class="num">324 / 9784</td></tr><tr><td>--batch 2 + --batch-mtp + 512K 槽（手工减专家）</td><td>400K</td><td class="num">2</td><td class="num">256</td><td class="num">3.2</td><td>191.9、18.6</td><td>77.22 → 158.596</td><td>无同版分母</td><td>—</td><td class="num">324 / 9784</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-30_Strata并发判决/</code>（六臂停机实测台，各臂 jsonl + <code>engine.log</code>），汇总表 <code>data/concurrency.json</code> 的 <code>S / A2 / A2n / C4 / A2d / B2</code> 臂；表格由 <code>tools/gen_concurrency_tables.py</code> 从 JSON 直接生成，非手抄。B2 那组「手工减 280 个专家」的配置见表12 作废条目。</p>
+<p><strong>这张表说明了什么</strong>：老线上唯一稳定的并发收益是 <strong>decode 主导（2K 短 prompt、长输出）时 2 路 1.09x、4 路 1.88x</strong>；一旦 prompt 变长（16K 起），聚合比就退回 0.94–1.02，即 batch 只是让两路挤在同一份算力里，没有凭空多出一条 GPU 时间线。C4 的 1.876x 是拿 free 从 698 MiB 压到 312 MiB（<strong>已破 #2065 的 512 MiB 红线</strong>）、并把专家从 10240 自压到 10052 换来的，属于上限演示而非可用配置。</p></blockquote>
+<h6>表2 · 老线控制组（证明"差异来自 batch，不来自通道或视觉"）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>配置</th><th>档</th><th>流数</th><th>输出 tok</th><th>聚合 tok/s</th><th>逐流 decode tok/s（每遍内部按快→慢）</th><th>TTFT s（首路 → 末路）</th><th>vs 同版单流</th><th>vs 同版串行同流数</th><th>free MiB / 专家槽</th></tr></thead><tbody><tr><th>单路 + 视觉 CPU + 低驻留（通道对照）</th><td>2K</td><td class="num">1</td><td class="num">256</td><td class="num">169.1</td><td>272.9；279.8</td><td>0.779；0.446</td><td class="num">0.885</td><td>—</td><td class="num">2114 / 10240</td></tr><tr><th>单路 + 视觉 CPU + 低驻留（通道对照）</th><td>2K</td><td class="num">2</td><td class="num">256</td><td class="num">190.35</td><td>287.5、278.4；293.7、282.7</td><td>0.447 → 1.815；0.457 → 1.807</td><td class="num">0.996</td><td class="num">1.017</td><td class="num">2114 / 10240</td></tr><tr><th>单路 + 视觉 CPU + 低驻留（通道对照）</th><td>16K</td><td class="num">1</td><td class="num">256</td><td class="num">69.45</td><td>268.7；275.5</td><td>2.713；2.783</td><td class="num">0.980</td><td>—</td><td class="num">2114 / 10240</td></tr><tr><th>单路 + 视觉 CPU + 低驻留（通道对照）</th><td>16K</td><td class="num">2</td><td class="num">256</td><td class="num">68.55</td><td>268.7、262.1；272.9、271.9</td><td>2.787 → 6.515；2.78 → 6.498</td><td class="num">0.966</td><td class="num">0.992</td><td class="num">2114 / 10240</td></tr><tr><th>单路 + 视觉 CPU + 低驻留（通道对照）</th><td>64K</td><td class="num">1</td><td class="num">256</td><td class="num">21.4</td><td>257.5；237.3</td><td>10.547；11.352</td><td class="num">0.978</td><td>—</td><td class="num">2114 / 10240</td></tr><tr><th>单路 + 视觉 CPU + 低驻留（通道对照）</th><td>64K</td><td class="num">2</td><td class="num">256</td><td class="num">21.8</td><td>256.2、249.3；266.2、242.6</td><td>10.748 → 22.458；10.721 → 22.498</td><td class="num">0.995</td><td class="num">0.986</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 32K 槽（引擎自述降级为控制组）</td><td>2K</td><td class="num">1</td><td class="num">256</td><td class="num">173.35</td><td>297.1；282.9</td><td>0.772；0.45</td><td class="num">0.907</td><td>—</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 32K 槽（引擎自述降级为控制组）</td><td>2K</td><td class="num">2</td><td class="num">256</td><td class="num">187.95</td><td>284.5、281.1；277.5、276.3</td><td>0.449 → 1.809；0.445 → 1.822</td><td class="num">0.984</td><td class="num">1.004</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 32K 槽（引擎自述降级为控制组）</td><td>16K</td><td class="num">1</td><td class="num">256</td><td class="num">69.3</td><td>260.5；272.6</td><td>2.7；2.776</td><td class="num">0.978</td><td>—</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 32K 槽（引擎自述降级为控制组）</td><td>16K</td><td class="num">2</td><td class="num">256</td><td class="num">68.85</td><td>275.2、266.5；272.1、271.1</td><td>2.774 → 6.502；2.778 → 6.499</td><td class="num">0.971</td><td class="num">0.996</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 32K 槽（引擎自述降级为控制组）</td><td>30K</td><td class="num">2</td><td class="num">256</td><td class="num">42.4</td><td>280.3、279.4；269.6、265.8</td><td>5.022 → 11.163；5.063 → 11.079</td><td>无同版分母</td><td>—</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 32K 槽（引擎自述降级为控制组）</td><td>64K ‼超档</td><td class="num">2</td><td class="num">256</td><td class="num">21.6</td><td>273.7、255.6</td><td>10.6 → 22.756</td><td class="num">0.986</td><td class="num">0.977</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 512K 槽（控制组）</td><td>2K</td><td class="num">1</td><td class="num">256</td><td class="num">172.5</td><td>312.9；270.2</td><td>0.775；0.45</td><td class="num">0.903</td><td>—</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 512K 槽（控制组）</td><td>2K</td><td class="num">2</td><td class="num">256</td><td class="num">189.05</td><td>282.7、276.4；291.4、277.4</td><td>0.445 → 1.823；0.445 → 1.815</td><td class="num">0.989</td><td class="num">1.010</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 512K 槽（控制组）</td><td>16K</td><td class="num">2</td><td class="num">256</td><td class="num">70.15</td><td>309.3、275.2；280.2、276</td><td>2.706 → 6.379；2.769 → 6.466</td><td class="num">0.989</td><td class="num">1.015</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 512K 槽（控制组）</td><td>64K</td><td class="num">2</td><td class="num">256</td><td class="num">21.65</td><td>262.8、260.9；259、253.2</td><td>10.595 → 22.881；10.664 → 22.353</td><td class="num">0.988</td><td class="num">0.980</td><td class="num">2114 / 10240</td></tr><tr><td>--batch 1 + 512K 槽（控制组）</td><td>256K</td><td class="num">2</td><td class="num">256</td><td class="num">5.4</td><td>240.8、231.9</td><td>44.828 → 94.081</td><td class="num">0.964</td><td class="num">0.982</td><td class="num">2114 / 10240</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：同上六臂台，<code>data/concurrency.json</code> 的 <code>S2 / A1 / B1</code> 三臂（<code>--batch 1</code> 时引擎会把 <code>--batch-mtp</code> 静默关闭，所以这三臂实际等价于串行通道，日志见各 <code>engine.log</code>）。</p>
+<p><strong>这张表说明了什么</strong>：三个控制组全部落在 <strong>0.96–1.02</strong>，即"多开一路但不开 batch"既不涨也不掉（只把 TTFT 翻倍）；同时把视觉从 GPU 挪到 CPU 换出 951 MiB（free 698 → 2114）<strong>不掉速</strong>，说明表1 里 batch 臂的那点增益不是显存松绑带来的，而是同窗批处理本身。</p></blockquote>
+<h6>表3 · 新线 v2.1.0 三臂（同版分母才可比）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>配置</th><th>档</th><th>流数</th><th>输出 tok</th><th>聚合 tok/s</th><th>逐流 decode tok/s（每遍内部按快→慢）</th><th>TTFT s（首路 → 末路）</th><th>vs 同版单流</th><th>vs 同版串行同流数</th><th>free MiB / 专家槽</th></tr></thead><tbody><tr><th>无 batch（同版分母）</th><td>2K</td><td class="num">1</td><td class="num">1024</td><td class="num">202.95</td><td>231；237.6</td><td>0.764；0.456</td><td class="num">1.000</td><td>—</td><td class="num">2294 / 10240</td></tr><tr><th>无 batch（同版分母）</th><td>2K</td><td class="num">2</td><td class="num">1024</td><td class="num">215.9</td><td>253.1、247.7；241.9、241.8</td><td>0.451 → 4.919；0.457 → 5.347</td><td class="num">1.063</td><td>—</td><td class="num">2294 / 10240</td></tr><tr><th>无 batch（同版分母）</th><td>2K</td><td class="num">3</td><td class="num">1024</td><td class="num">217.3</td><td>254.5、251.9、249.8</td><td>0.456 → 9.831</td><td class="num">1.071</td><td>—</td><td class="num">2294 / 10240</td></tr><tr><th>无 batch（同版分母）</th><td>2K</td><td class="num">4</td><td class="num">1024</td><td class="num">219.9</td><td>255.2、254.3、246.1、242；249.1、238.9、238.5、238.3</td><td>0.452 → 14.001；0.454 → 14.647</td><td class="num">1.083</td><td>—</td><td class="num">2294 / 10240</td></tr><tr><th>无 batch（同版分母）</th><td>16K</td><td class="num">4</td><td class="num">512</td><td class="num">108.4</td><td>280.9、254.6、253.1、249.9</td><td>2.716 → 16.844</td><td>无同版分母</td><td>—</td><td class="num">2294 / 10240</td></tr><tr><th>无 batch（同版分母）</th><td>64K</td><td class="num">1</td><td class="num">1024</td><td class="num">65.1</td><td class="num">208.4</td><td class="num">10.848</td><td class="num">1.000</td><td>—</td><td class="num">2294 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">1</td><td class="num">1024</td><td class="num">195.85</td><td>229.5；241.2</td><td>0.834；0.503</td><td class="num">0.965</td><td>—</td><td class="num">1210 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">2</td><td class="num">1024</td><td class="num">277.15</td><td>164、143.1；160.3、160.3</td><td>0.498 → 1.044；0.497 → 1.04</td><td class="num">1.365</td><td class="num"><strong>1.284</strong></td><td class="num">1210 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">3</td><td class="num">1024</td><td class="num">267.9</td><td>168.5、148.6、146.4</td><td>0.497 → 4.381</td><td class="num">1.320</td><td class="num">1.233</td><td class="num">1210 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>2K</td><td class="num">4</td><td class="num">1024</td><td class="num">270.6</td><td>162.5、150、149.2、147.5；164.2、148.7、148.5、146.5</td><td>0.503 → 4.95；0.498 → 5.053</td><td class="num">1.333</td><td class="num">1.231</td><td class="num">1210 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 32K 槽</td><td>16K</td><td class="num">4</td><td class="num">512</td><td class="num">117.7</td><td>175.2、169.7、87.3、58.9</td><td>2.791 → 14.341</td><td>无同版分母</td><td class="num">1.086</td><td class="num">1210 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 256K 槽</td><td>64K</td><td class="num">2</td><td class="num">1024</td><td class="num">59.1</td><td>155.4、115.2</td><td>11.867 → 26.379</td><td class="num">0.908</td><td>—</td><td class="num">530 / 10240</td></tr><tr><td>--batch 2 + --batch-mtp + 256K 槽</td><td>256K</td><td class="num">2</td><td class="num">1024</td><td class="num">17.9</td><td>212.9、211.5</td><td>51.569 → 104.554</td><td>无同版分母</td><td>—</td><td class="num">530 / 10240</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-30_v2.1.0并发实测/</code>（<code>V0 / D2 / L2S</code> 三臂 jsonl 与 <code>engine.log</code>），汇总在 <code>data/concurrency.json</code>；L2S 64K 那行的同版分母只有 V0 的 64K n=1 单遍（65.1），故比值不稳。</p>
+<p><strong>这张表说明了什么</strong>：新线 batch=2 在 2K 长输出上是全场最好的 <strong>1.365x（对同版单流）/ 1.284x（对同版串行同流数）</strong>，但<strong>路数再加就掉头</strong>（n3 1.320、n4 1.333），且 256K 槽那组 free 只剩 530 MiB、贴着红线。</p></blockquote>
+<hr>
+<h6>表4 · TTFT 等差数列 = 串行执行的铁证</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>台 / 臂</th><th>档</th><th>输出口径</th><th>逐流 prefill tok/s</th><th>逐流 decode tok/s</th><th>聚合 tok/s</th><th>TTFT 首路 → 末路</th><th>Δ TTFT</th><th>同档单流的总墙钟</th><th>判读</th></tr></thead><tbody><tr><th>老线 S（无 batch）</th><td>16K</td><td>256 tok</td><td>6208.9、6212.5 / 6208.1、6178.6</td><td>277.9、276.7</td><td class="num">69.1</td><td>2.76 → 6.437</td><td>3.677 s</td><td>2.712 + 256÷292.5 = <strong>3.587 s</strong></td><td>Δ = 第一路整段墙钟 → <strong>连解码都让完</strong></td></tr><tr><th>老线 S（无 batch）</th><td>64K</td><td>256 tok</td><td>6208.9、6212.5</td><td>251、246.6</td><td class="num">22.1</td><td>10.574 → 22.148</td><td>11.574 s</td><td>10.574 + 256÷251 = <strong>11.594 s</strong></td><td>同上，误差 0.02 s</td></tr><tr><th>老线 S（无 batch）</th><td>256K</td><td>256 tok</td><td>5825.7、5793.4</td><td>242.5、244.5</td><td class="num">5.5</td><td>45.057 → 91.379</td><td>46.322 s</td><td>45.057 + 256÷242.5 = <strong>46.111 s</strong></td><td>同上；第二路的 prefill 仍是 5793 tok/s，<strong>没塌</strong></td></tr><tr><th>老线 S（无 batch）</th><td>1M（单流）</td><td>自然停止</td><td>4694.0（prompt 1,034,021）</td><td class="num">162.5</td><td>—</td><td class="num">220.877</td><td>—</td><td>—</td><td>冷启 1M ≈ 221 s；接受率 70.98%，KV 命中 85.48%，零 WARNING</td></tr><tr><td>老线 B2（batch2 / 512K 槽）</td><td>256K</td><td>256 tok</td><td>5046.2、4677.4</td><td>199.8、<strong>16.6</strong></td><td class="num">4.5</td><td>52.001 → 109.332</td><td>57.331 s</td><td>—</td><td>Δ ≈ 第一路读 prompt 52 s → <strong>prompt 读入串行</strong>；16.6 那路是误判源，见表12</td></tr><tr><td>新线 V0（无 batch）</td><td>2K</td><td>1024 tok</td><td class="num">2616.3 / 2970.0</td><td class="num">231</td><td>215.9（n2）→ 219.9（n4）</td><td>0.452 → 4.905 → 9.559 → 14.001</td><td>每级 ≈ <strong>4.5 s</strong></td><td>一路墙钟 0.456 + 1024÷237.6 = <strong>4.774 s</strong></td><td>4 路 TTFT 严格等差 → <strong>纯排队，聚合只涨 8.3%</strong></td></tr><tr><td>新线 D2（batch2 同窗）</td><td>2K</td><td>1024 tok</td><td>—</td><td>164、143.1</td><td class="num">277.15</td><td>0.498 → 1.044</td><td><strong>0.546 s</strong></td><td>—</td><td>同窗发射：第二路几乎不等 → batch 唯一真起作用的证据</td></tr><tr><td>新线 L2S（batch2 / 256K 槽）</td><td>256K</td><td>1024 tok</td><td>4952.6、5075.6</td><td>212.9、211.5</td><td class="num">17.9</td><td>51.569 → 104.554</td><td><strong>52.985 s</strong></td><td>—</td><td>Δ ≈ 第一路 prefill 51.6 s → <strong>槽再大，prompt 仍旧一路一路读</strong></td></tr><tr><td>老线 12-29 干净台（参照）</td><td>16K</td><td>512 tok</td><td>4477.0（单流）</td><td>两路各 107.75 → 合计 215.51</td><td>—</td><td>3.70 → 翻倍</td><td>—</td><td>同线单流 decode <strong>214.8</strong></td><td>两路合计 = 单流（<strong>1.00x</strong>）：无 batch 就是把一块算力对半劈</td></tr><tr><th>会话缓存复用（对照）</th><td>256K</td><td>1024 tok</td><td>—</td><td>—</td><td>—</td><td>51.6 s → <strong>1.4 s</strong></td><td>—</td><td>—</td><td>日志 <code>262571 = 262037 reused + 534 read in 1414 ms</code> → <strong>1M 冷启 220 s 的唯一杠杆是前缀复用，不是并发</strong></td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-30_Strata并发判决/</code>（S / B2 臂）、<code>实测记录/2026-12-30_v2.1.0并发实测/</code>（V0 / D2 / L2S 臂）、<code>实测记录/2026-12-29_Strata并发测试/clean_summary.json</code>（12-29 干净台单流与 pair）、<code>ultralong_1m_result.json</code>（1M 单流）、同目录 <code>显存带宽跑不满调研_2026-12-29.md</code>；Δ 与"同档单流总墙钟"两列是用本表其它列现算的算术核对，不是新测量。</p>
+<p><strong>这张表说明了什么</strong>：长档「聚合塌」是<strong>算术必然</strong>——分母里塞进了 45 s 的 prompt 读入，而分子只有 256 个输出 token；同一段里 <strong>decode 依然是 242–245 tok/s、prefill 依然是 5800–6200 tok/s，与路数无关</strong>。真正塌掉的是排队：TTFT 每加一路就整整多出一个"上一路全部时间"，这条等差就是串行执行的铁证。</p></blockquote>
+<hr>
+
+<div class="chart">
+<h4>图 1 · TTFT 阶梯：并发没有让第二路早开始</h4>
+<svg viewBox="0 0 780 306" width="100%" role="img" aria-label="TTFT 阶梯柱状图" style="font-family:system-ui,'Microsoft YaHei',sans-serif"><line class="grid" x1="56.0" y1="226.0" x2="766.0" y2="226.0"/><text class="tick" x="50" y="229.5" text-anchor="end">0s</text><line class="grid" x1="56.0" y1="185.2" x2="766.0" y2="185.2"/><text class="tick" x="50" y="188.7" text-anchor="end">24s</text><line class="grid" x1="56.0" y1="144.4" x2="766.0" y2="144.4"/><text class="tick" x="50" y="147.9" text-anchor="end">49s</text><line class="grid" x1="56.0" y1="103.6" x2="766.0" y2="103.6"/><text class="tick" x="50" y="107.1" text-anchor="end">73s</text><line class="grid" x1="56.0" y1="62.8" x2="766.0" y2="62.8"/><text class="tick" x="50" y="66.3" text-anchor="end">98s</text><line class="grid" x1="56.0" y1="22.0" x2="766.0" y2="22.0"/><text class="tick" x="50" y="25.5" text-anchor="end">122s</text><rect class="bar c0" x="95.8" y="208.4" width="46.0" height="17.6"/><text class="val" x="118.8" y="202.4" text-anchor="middle">10.574</text><text class="sub" x="118.8" y="241.0" text-anchor="middle">第1路</text><rect class="bar c0" x="147.8" y="189.1" width="46.0" height="36.9"/><text class="val" x="170.8" y="183.1" text-anchor="middle">22.148</text><text class="sub" x="170.8" y="241.0" text-anchor="middle">第2路</text><text class="sub lab" x="144.8" y="260.0" text-anchor="middle">老线 串行臂 · 64K · 2 路</text><rect class="bar c1" x="273.2" y="150.9" width="46.0" height="75.1"/><text class="val" x="296.2" y="144.9" text-anchor="middle">45.057</text><text class="sub" x="296.2" y="241.0" text-anchor="middle">第1路</text><rect class="bar c1" x="325.2" y="73.8" width="46.0" height="152.2"/><text class="val" x="348.2" y="67.8" text-anchor="middle">91.379</text><text class="sub" x="348.2" y="241.0" text-anchor="middle">第2路</text><text class="sub lab" x="322.2" y="260.0" text-anchor="middle">老线 串行臂 · 256K · 2 路</text><rect class="bar c2" x="450.8" y="139.4" width="46.0" height="86.6"/><text class="val" x="473.8" y="133.4" text-anchor="middle">52.001</text><text class="sub" x="473.8" y="241.0" text-anchor="middle">第1路</text><rect class="bar c2" x="502.8" y="43.9" width="46.0" height="182.1"/><text class="val" x="525.8" y="37.9" text-anchor="middle">109.332</text><text class="sub" x="525.8" y="241.0" text-anchor="middle">第2路</text><text class="sub lab" x="499.8" y="260.0" text-anchor="middle">老线 B2（batch2/512K 槽）·</text><text class="sub lab" x="499.8" y="273.5" text-anchor="middle"> 256K · 2 路</text><rect class="bar c3" x="604.5" y="225.2" width="31.9" height="0.8"/><text class="val" x="620.4" y="219.2" text-anchor="middle">0.452</text><text class="sub" x="620.4" y="241.0" text-anchor="middle">第1路</text><rect class="bar c3" x="642.4" y="217.8" width="31.9" height="8.2"/><text class="val" x="658.3" y="211.8" text-anchor="middle">4.905</text><text class="sub" x="658.3" y="241.0" text-anchor="middle">第2路</text><rect class="bar c3" x="680.2" y="210.1" width="31.9" height="15.9"/><text class="val" x="696.2" y="204.1" text-anchor="middle">9.559</text><text class="sub" x="696.2" y="241.0" text-anchor="middle">第3路</text><rect class="bar c3" x="718.1" y="202.7" width="31.9" height="23.3"/><text class="val" x="734.1" y="196.7" text-anchor="middle">14.001</text><text class="sub" x="734.1" y="241.0" text-anchor="middle">第4路</text><text class="sub lab" x="677.2" y="260.0" text-anchor="middle">v2.1.0 V0（无 batch）· 2K </text><text class="sub lab" x="677.2" y="273.5" text-anchor="middle">· 4 路</text><line class="axis" x1="56" y1="226" x2="766" y2="226"/></svg>
+<p class="cap">数据来源 <code>data/concurrency.json</code>。每根柱子是一次请求里第 k 路的 TTFT（秒），横轴按「第几路」排；同一组内第 2/3/4 路的抬升量 ≈ 前序请求的整段墙钟（表 4 的 Δ 列就是这笔账）。跨组之间档位不同，柱子高度不可互比。</p>
+</div>
+
+<div class="chart">
+<h4>图 2 · 同版聚合比值 vs 并发路数（分母 = 同版同臂单流中位）</h4>
+<svg viewBox="0 0 780 330" width="100%" role="img" aria-label="同版聚合比值与并发路数折线图" style="font-family:system-ui,'Microsoft YaHei',sans-serif"><text class="lab" x="56.0" y="32">老线（生产戳 f37edc6a）</text><line class="grid" x1="56.0" y1="256.0" x2="381.0" y2="256.0"/><text class="tick" x="50.0" y="259.5" text-anchor="end">0.74</text><line class="grid" x1="56.0" y1="204.0" x2="381.0" y2="204.0"/><text class="tick" x="50.0" y="207.5" text-anchor="end">1.06</text><line class="grid" x1="56.0" y1="152.0" x2="381.0" y2="152.0"/><text class="tick" x="50.0" y="155.5" text-anchor="end">1.37</text><line class="grid" x1="56.0" y1="100.0" x2="381.0" y2="100.0"/><text class="tick" x="50.0" y="103.5" text-anchor="end">1.68</text><line class="grid" x1="56.0" y1="48.0" x2="381.0" y2="48.0"/><text class="tick" x="50.0" y="51.5" text-anchor="end">2.00</text><text class="sub" x="164.3" y="272.0" text-anchor="middle">2 路</text><text class="sub" x="272.7" y="272.0" text-anchor="middle">3 路</text><text class="sub" x="381.0" y="272.0" text-anchor="middle">4 路</text><line class="ref" x1="56.0" y1="213.4" x2="381.0" y2="213.4"/><text class="reflab" x="60.0" y="208.4">1.00 = 同版单流</text><polyline class="ln p0" points="164.3,218.4 164.3,218.1 164.3,217.3 164.3,215.8 164.3,215.1"/><circle class="dot p0" cx="164.3" cy="218.4" r="3.4"/><text class="pt p0" x="170.3" y="212.4">A1·256 tok</text><circle class="dot p0" cx="164.3" cy="218.1" r="3.4"/><text class="pt p0" x="170.3" y="212.1">A1·256 tok</text><circle class="dot p0" cx="164.3" cy="217.3" r="3.4"/><text class="pt p0" x="170.3" y="211.3">A1·256 tok</text><circle class="dot p0" cx="164.3" cy="215.8" r="3.4"/><text class="pt p0" x="170.3" y="209.8">A1·256 tok</text><circle class="dot p0" cx="164.3" cy="215.1" r="3.4"/><text class="pt p0" x="170.3" y="209.1">A1·256 tok</text><polyline class="ln p1" points="164.3,223.2 164.3,214.6 164.3,214.6 164.3,200.6 164.3,196.8"/><circle class="dot p1" cx="164.3" cy="223.2" r="3.4"/><text class="pt p1" x="170.3" y="217.2">A2·256 tok</text><circle class="dot p1" cx="164.3" cy="214.6" r="3.4"/><text class="pt p1" x="170.3" y="208.6">A2·256 tok</text><circle class="dot p1" cx="164.3" cy="214.6" r="3.4"/><text class="pt p1" x="170.3" y="208.6">A2·256 tok</text><circle class="dot p1" cx="164.3" cy="200.6" r="3.4"/><text class="pt p1" x="170.3" y="194.6">A2·256 tok</text><circle class="dot p1" cx="164.3" cy="196.8" r="3.4"/><text class="pt p1" x="170.3" y="190.8">A2·256 tok</text><polyline class="ln p2" points="164.3,162.9 164.3,150.1 272.7,161.6 381.0,158.2 381.0,157.9"/><circle class="dot p2" cx="164.3" cy="162.9" r="3.4"/><text class="pt p2" x="170.3" y="156.9">A2d·1024 tok</text><circle class="dot p2" cx="164.3" cy="150.1" r="3.4"/><text class="pt p2" x="170.3" y="144.1">A2d·1024 tok</text><circle class="dot p2" cx="272.7" cy="161.6" r="3.4"/><text class="pt p2" x="278.7" y="155.6">A2d·1024 tok</text><circle class="dot p2" cx="381.0" cy="158.2" r="3.4"/><text class="pt p2" x="387.0" y="152.2">A2d·1024 tok</text><circle class="dot p2" cx="381.0" cy="157.9" r="3.4"/><text class="pt p2" x="387.0" y="151.9">A2d·1024 tok</text><polyline class="ln p3" points="164.3,224.4 164.3,222.1 164.3,220.3 164.3,218.4"/><circle class="dot p3" cx="164.3" cy="224.4" r="3.4"/><text class="pt p3" x="170.3" y="218.4">A2n·256 tok</text><circle class="dot p3" cx="164.3" cy="222.1" r="3.4"/><text class="pt p3" x="170.3" y="216.1">A2n·256 tok</text><circle class="dot p3" cx="164.3" cy="220.3" r="3.4"/><text class="pt p3" x="170.3" y="214.3">A2n·256 tok</text><circle class="dot p3" cx="164.3" cy="218.4" r="3.4"/><text class="pt p3" x="170.3" y="212.4">A2n·256 tok</text><polyline class="ln p4" points="164.3,219.4 164.3,217.3 164.3,217.3 164.3,216.3 164.3,214.3 164.3,213.4 164.3,213.3"/><circle class="dot p4" cx="164.3" cy="219.4" r="3.4"/><text class="pt p4" x="170.3" y="213.4">B1·256 tok</text><circle class="dot p4" cx="164.3" cy="217.3" r="3.4"/><text class="pt p4" x="170.3" y="211.3">B1·256 tok</text><circle class="dot p4" cx="164.3" cy="217.3" r="3.4"/><text class="pt p4" x="170.3" y="211.3">B1·256 tok</text><circle class="dot p4" cx="164.3" cy="216.3" r="3.4"/><text class="pt p4" x="170.3" y="210.3">B1·256 tok</text><circle class="dot p4" cx="164.3" cy="214.3" r="3.4"/><text class="pt p4" x="170.3" y="208.3">B1·256 tok</text><circle class="dot p4" cx="164.3" cy="213.4" r="3.4"/><text class="pt p4" x="170.3" y="207.4">B1·256 tok</text><circle class="dot p4" cx="164.3" cy="213.3" r="3.4"/><text class="pt p4" x="170.3" y="207.3">B1·256 tok</text><polyline class="ln p5" points="164.3,246.0 164.3,240.7 164.3,239.2 164.3,222.1 164.3,216.4 164.3,212.6 164.3,210.8"/><circle class="dot p5" cx="164.3" cy="246.0" r="3.4"/><text class="pt p5" x="170.3" y="240.0">B2·256 tok</text><circle class="dot p5" cx="164.3" cy="240.7" r="3.4"/><text class="pt p5" x="170.3" y="234.7">B2·256 tok</text><circle class="dot p5" cx="164.3" cy="239.2" r="3.4"/><text class="pt p5" x="170.3" y="233.2">B2·256 tok</text><circle class="dot p5" cx="164.3" cy="222.1" r="3.4"/><text class="pt p5" x="170.3" y="216.1">B2·256 tok</text><circle class="dot p5" cx="164.3" cy="216.4" r="3.4"/><text class="pt p5" x="170.3" y="210.4">B2·256 tok</text><circle class="dot p5" cx="164.3" cy="212.6" r="3.4"/><text class="pt p5" x="170.3" y="206.6">B2·256 tok</text><circle class="dot p5" cx="164.3" cy="210.8" r="3.4"/><text class="pt p5" x="170.3" y="204.8">B2·256 tok</text><polyline class="ln p6" points="164.3,152.1 164.3,151.1 272.7,123.8 381.0,72.6 381.0,63.0"/><circle class="dot p6" cx="164.3" cy="152.1" r="3.4"/><text class="pt p6" x="170.3" y="146.1">C4·1024 tok</text><circle class="dot p6" cx="164.3" cy="151.1" r="3.4"/><text class="pt p6" x="170.3" y="145.1">C4·1024 tok</text><circle class="dot p6" cx="272.7" cy="123.8" r="3.4"/><text class="pt p6" x="278.7" y="117.8">C4·1024 tok</text><circle class="dot p6" cx="381.0" cy="72.6" r="3.4"/><text class="pt p6" x="387.0" y="66.6">C4·1024 tok</text><circle class="dot p6" cx="381.0" cy="63.0" r="3.4"/><text class="pt p6" x="387.0" y="57.0">C4·1024 tok</text><polyline class="ln p0" points="164.3,218.6 164.3,217.3 164.3,216.8 164.3,216.4 164.3,216.4 164.3,211.9 164.3,211.9"/><circle class="dot p0" cx="164.3" cy="218.6" r="3.4"/><text class="pt p0" x="170.3" y="212.6">S·256 tok</text><circle class="dot p0" cx="164.3" cy="217.3" r="3.4"/><text class="pt p0" x="170.3" y="211.3">S·256 tok</text><circle class="dot p0" cx="164.3" cy="216.8" r="3.4"/><text class="pt p0" x="170.3" y="210.8">S·256 tok</text><circle class="dot p0" cx="164.3" cy="216.4" r="3.4"/><text class="pt p0" x="170.3" y="210.4">S·256 tok</text><circle class="dot p0" cx="164.3" cy="216.4" r="3.4"/><text class="pt p0" x="170.3" y="210.4">S·256 tok</text><circle class="dot p0" cx="164.3" cy="211.9" r="3.4"/><text class="pt p0" x="170.3" y="205.9">S·256 tok</text><circle class="dot p0" cx="164.3" cy="211.9" r="3.4"/><text class="pt p0" x="170.3" y="205.9">S·256 tok</text><polyline class="ln p1" points="164.3,219.6 164.3,218.4 164.3,214.9 164.3,214.3 164.3,214.3 164.3,213.3"/><circle class="dot p1" cx="164.3" cy="219.6" r="3.4"/><text class="pt p1" x="170.3" y="213.6">S2·256 tok</text><circle class="dot p1" cx="164.3" cy="218.4" r="3.4"/><text class="pt p1" x="170.3" y="212.4">S2·256 tok</text><circle class="dot p1" cx="164.3" cy="214.9" r="3.4"/><text class="pt p1" x="170.3" y="208.9">S2·256 tok</text><circle class="dot p1" cx="164.3" cy="214.3" r="3.4"/><text class="pt p1" x="170.3" y="208.3">S2·256 tok</text><circle class="dot p1" cx="164.3" cy="214.3" r="3.4"/><text class="pt p1" x="170.3" y="208.3">S2·256 tok</text><circle class="dot p1" cx="164.3" cy="213.3" r="3.4"/><text class="pt p1" x="170.3" y="207.3">S2·256 tok</text><text class="lab" x="441.0" y="32">新线 v2.1.0</text><line class="grid" x1="441.0" y1="256.0" x2="766.0" y2="256.0"/><text class="tick" x="435.0" y="259.5" text-anchor="end">0.85</text><line class="grid" x1="441.0" y1="204.0" x2="766.0" y2="204.0"/><text class="tick" x="435.0" y="207.5" text-anchor="end">1.01</text><line class="grid" x1="441.0" y1="152.0" x2="766.0" y2="152.0"/><text class="tick" x="435.0" y="155.5" text-anchor="end">1.18</text><line class="grid" x1="441.0" y1="100.0" x2="766.0" y2="100.0"/><text class="tick" x="435.0" y="103.5" text-anchor="end">1.34</text><line class="grid" x1="441.0" y1="48.0" x2="766.0" y2="48.0"/><text class="tick" x="435.0" y="51.5" text-anchor="end">1.50</text><text class="sub" x="549.3" y="272.0" text-anchor="middle">2 路</text><text class="sub" x="657.7" y="272.0" text-anchor="middle">3 路</text><text class="sub" x="766.0" y="272.0" text-anchor="middle">4 路</text><line class="ref" x1="441.0" y1="207.8" x2="766.0" y2="207.8"/><text class="reflab" x="445.0" y="202.8">1.00 = 同版单流</text><polyline class="ln p0" points="549.3,107.3 549.3,76.5 657.7,106.3 766.0,103.8 766.0,100.3"/><circle class="dot p0" cx="549.3" cy="107.3" r="3.4"/><text class="pt p0" x="555.3" y="101.3">D2·1024 tok</text><circle class="dot p0" cx="549.3" cy="76.5" r="3.4"/><text class="pt p0" x="555.3" y="70.5">D2·1024 tok</text><circle class="dot p0" cx="657.7" cy="106.3" r="3.4"/><text class="pt p0" x="663.7" y="100.3">D2·1024 tok</text><circle class="dot p0" cx="766.0" cy="103.8" r="3.4"/><text class="pt p0" x="772.0" y="97.8">D2·1024 tok</text><circle class="dot p0" cx="766.0" cy="100.3" r="3.4"/><text class="pt p0" x="772.0" y="94.3">D2·1024 tok</text><polyline class="ln p1" points="549.3,237.0"/><circle class="dot p1" cx="549.3" cy="237.0" r="3.4"/><text class="pt p1" x="555.3" y="231.0">L2S·1024 tok</text><polyline class="ln p2" points="549.3,197.0 549.3,178.3 657.7,185.3 766.0,190.7 766.0,172.0"/><circle class="dot p2" cx="549.3" cy="197.0" r="3.4"/><text class="pt p2" x="555.3" y="191.0">V0·1024 tok</text><circle class="dot p2" cx="549.3" cy="178.3" r="3.4"/><text class="pt p2" x="555.3" y="172.3">V0·1024 tok</text><circle class="dot p2" cx="657.7" cy="185.3" r="3.4"/><text class="pt p2" x="663.7" y="179.3">V0·1024 tok</text><circle class="dot p2" cx="766.0" cy="190.7" r="3.4"/><text class="pt p2" x="772.0" y="184.7">V0·1024 tok</text><circle class="dot p2" cx="766.0" cy="172.0" r="3.4"/><text class="pt p2" x="772.0" y="166.0">V0·1024 tok</text><line class="axis" x1="56" y1="256" x2="766" y2="256"/><text class="note" x="56" y="314">比值 = 该行聚合 tok/s ÷ 同版本同臂同档单流中位；不同线之间不做比值。</text></svg>
+<p class="cap">数据来源 <code>data/concurrency.json</code> 的 <code>ratio_vs_same_version_solo</code>。<b>每条线都是同一版本内部的比值</b>：老线（生产戳 f37edc6a）与 v2.1.0 两条线并列画，但彼此之间不做比值。1.0 横线以上才是「并发真的赚」。30K/400K 档没有同版单流分母，图中不出现。</p>
+</div>
+
+<h4>这张账的读法（三句话）</h4>
+<ul>
+<li><b>≥64K 档并发一律亏。</b>老线串行臂 64K/2 路 0.986–1.009 看似持平，其实是「同时发两条」在单槽上退化成排队（TTFT 翻倍）；到 256K 就掉到 0.964/0.982，而附带手工减专家的 B2 臂直接 0.841/0.804。</li>
+<li><b>塌的是聚合，不是解码。</b>256K/2 路每路 decode 仍是 242.5 / 244.5（老线 B1 臂）到 211.5 / 212.9（v2.1.0 长槽臂），聚合只有 5.4 / 17.9 tok/s——墙钟被串行 prefill 吃光了。</li>
+<li><b>唯一 &gt;1.3x 的都是 decode 主导臂</b>（2K 短 prompt + 1024 tok 长输出：老线 A2d 1.312–1.343x、C4 四路 1.876x、v2.1.0 D2 两路 1.365x），但 C4 的代价写在表里：专家槽被压到 10052、free 只剩 312 MiB，已破 512 MiB 红线，属上限演示而非可用配置。</li>
+</ul>
+
+<h3>6.2 跨版本并列与显存 / 容量账</h3>
+<p>表 5、表 6 是 v2.1.0 升级的账（<b>跨版本只并列不相除</b>）；表 7、表 8 是「每槽到底吃多少」的容量账与没闭环的现场闸门。</p>
+
+<h6>表5 · 跨版本并列（<strong>不相除</strong>）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>引擎线 / 台</th><th>档</th><th>输出口径</th><th>prefill tok/s</th><th>decode tok/s</th><th>单流聚合 tok/s</th><th>配置指纹</th></tr></thead><tbody><tr><td>12-29 旧干净台（ring 32832 / 10026 专家 / <code>--spec 4</code> / 视觉 CPU）</td><td>16K</td><td>512 tok</td><td class="num">4477.0</td><td class="num">214.8</td><td>203.77（客户端口径）</td><td>无 batch</td></tr><tr><th>同上</th><td>64K</td><td>768 tok</td><td class="num">6044.8</td><td class="num">189.9</td><td>—</td><td>无 batch</td></tr><tr><th>同上</th><td>256K</td><td>1400 tok</td><td class="num">5976.0</td><td class="num">199.8</td><td>—</td><td>无 batch</td></tr><tr><td><strong>老线 f37edc6a</strong>（六臂台，ring 49152 / 10240 专家 / <code>--spec 3</code> + suffix 3 / 视觉 GPU）</td><td>16K</td><td>256 tok</td><td>5980.5、5943.4</td><td>292.5、293.5</td><td class="num">70.9</td><td>free 698</td></tr><tr><th>同上</th><td>64K</td><td>256 tok</td><td>6236.6、6094.5</td><td>233.8、244.6</td><td class="num">21.9</td><td>free 698</td></tr><tr><th>同上</th><td>256K</td><td>256 tok</td><td class="num">5880.5</td><td class="num">245.8</td><td class="num">5.6</td><td>free 698</td></tr><tr><td>同上（warm 复跑，512 tok 口径）</td><td>16K</td><td>512 tok</td><td>5919.3（4 遍均值）</td><td>230.7（4 遍均值，接受率 74.17–82.82%）</td><td>—</td><td>4 次独立重复</td></tr><tr><th>同上</th><td>64K</td><td>512 tok</td><td class="num">6246.5</td><td class="num">208.1</td><td>—</td><td>—</td></tr><tr><th>同上</th><td>256K</td><td>512 tok</td><td class="num">5919.7</td><td class="num">193.9</td><td>—</td><td>—</td></tr><tr><td><strong>老线 f37edc6a</strong>（终局单流 1M 台，<code>--kv-resident 20480</code> → 自抬 ring 32832 / 自压专家 10227）</td><td>16K</td><td>512 tok</td><td class="num">4669.4</td><td class="num">201.3</td><td>—</td><td>free 加载后 558 / 最低 424，两条 WARNING</td></tr><tr><th>同上</th><td>64K</td><td>512 tok</td><td class="num">5751.5</td><td class="num">184.7</td><td>—</td><td>—</td></tr><tr><th>同上</th><td>256K</td><td>512 tok</td><td class="num">5747.1</td><td class="num">181.2</td><td>—</td><td>—</td></tr><tr><th>同上</th><td>1M</td><td>自然停止</td><td class="num">4694.0</td><td class="num">162.5</td><td>—</td><td>零 WARNING，接受率 70.98%</td></tr><tr><td><strong>新线 v2.1.0</strong>（V0 台，ring 49152 / 10240 专家 / 视觉 GPU，仅引擎线不同）</td><td>2K</td><td>1024 tok</td><td>2616.3、2970.0</td><td>231、237.6</td><td class="num">202.95</td><td>free 2294</td></tr><tr><th>同上</th><td>64K</td><td>1024 tok</td><td class="num">6023.8</td><td class="num">208.4</td><td class="num">65.1</td><td>free 2294</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>clean_summary.json</code>、<code>warm_speed_result.json</code>、<code>final_solo_1m_summary.json</code>、<code>ultralong_1m_result.json</code>（均在 <code>实测记录/2026-12-29_Strata并发测试/</code>），以及两个并发实测目录的单流臂。<strong>同一行内不跨版本</strong>；不同行之间的差值只作"趋势并列"，站点正文不得写成"+X%"。</p>
+<p><strong>这张表说明了什么</strong>：生产现场跑的是老线 <code>f37edc6a</code>，新线的数字<strong>不能拿来给老线升级背书</strong>。同版本内可比的那部分结论很窄：单流速度没有量级跃迁（64K 208–234 tok/s 区间、512/1024 口径混用带来的差异就有 ±25%），新线真正的增量在 batch 路径的窗口账（下表）。</p></blockquote>
+<h6>表6 · batch 增益的机制账（1.28x 从哪来）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>量</th><th>实测值</th><th>口径 / 出处</th></tr></thead><tbody><tr><td>D2 臂窗口数</td><td>572 个窗口</td><td>v2.1.0 并发实测台 <code>engine.log</code>（<code>STRATA_DECODE_TIMING=1</code>，安全开关）</td></tr><tr><th>平均每窗行数</th><td>3.52 行</td><td>同上</td></tr><tr><th>每窗总耗时</th><td>10.55 ms</td><td>同上</td></tr><tr><th>其中 run（真算）</th><td>8.82 ms</td><td>同上</td></tr><tr><th>其中 emit（SSE 发射/提交）</th><td><strong>1.72 ms</strong></td><td>同上</td></tr><tr><th>每窗路由条目命中率</th><td>VRAM 0.0% / PCIe 0.0% / CPU 0.0%</td><td>同上 → <strong>该窗口没有走任何外读，带宽不是瓶颈项</strong></td></tr><tr><td>单流对照：每窗 1 行时的 emit</td><td>同样 ~1.7 ms，但只摊 1 行</td><td>同上</td></tr><tr><th>于是聚合上限</th><td>emit 从 1 行摊到 3.52 行 → 每 token 省下 1.72×(1 − 1÷3.52) ≈ <strong>1.23 ms</strong></td><td>由上两行现算</td></tr><tr><th>实测聚合比</th><td><strong>1.284x</strong>（对同版串行同流数）</td><td>表3</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-30_v2.1.0并发实测/</code> 的 D2 臂 <code>engine.log</code> 与记忆 <code>strata-rdna3-concurrency.md</code>。</p>
+<p><strong>这张表说明了什么</strong>：1.28x <strong>不是带宽变多</strong>，而是把每窗固定 1.72 ms 的 <code>emit</code> 开销摊到更多行上；所以它天生有上限（行数越多摊得越薄），也解释了为什么 3 路、4 路不再继续涨（1.233、1.231）。</p></blockquote>
+<hr>
+<h6>表7 · 每槽到底吃多少（原版线公式修正后）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>项</th><th>32K</th><th>64K</th><th>128K</th><th>256K</th><th>512K</th><th>1M</th><th>备注</th></tr></thead><tbody><tr><th>每槽显存 MiB</th><td class="num">453</td><td class="num">503</td><td class="num">600</td><td class="num">794</td><td class="num">1181</td><td class="num"><strong>1956</strong></td><td>斜率 ≈ <strong>1550 B/cell</strong> 的线性拟合 + 真常数 ≈73 MiB</td></tr><tr><th>每槽 pinned 主机 GiB</th><td class="num">0.33</td><td class="num">0.64</td><td class="num">1.29</td><td class="num">2.58</td><td class="num">5.16</td><td class="num"><strong>10.31</strong></td><td><code>每槽 pinned = cells × 10560 B ÷ 1GiB</code>（10 层 QSA 的 int8 KV = 10560 B/格）</td></tr><tr><th><code>--batch-mtp</code> 再加 drafter pinned GiB</th><td class="num">0.03</td><td class="num">0.07</td><td class="num">0.13</td><td class="num">0.26</td><td class="num">0.53</td><td class="num"><strong>1.03</strong></td><td><code>cells × 1056 B</code></td></tr></tbody></table></div>
+<p>同一账本的其它定标值：</p>
+<div class="tscroll"><table class="data"><thead><tr><th>项</th><th>值</th><th>状态</th><th>出处</th></tr></thead><tbody><tr><th><code>--kv-resident</code> 硬下限</th><td><strong>32832 格</strong> = max(20480, <code>kVerifyPolicyT</code> 16 × ceil(2051÷4)×4)，不是 20480</td><td>源码坐实</td><td><code>src/core/layer.cpp:1256</code></td></tr><tr><td>1M 正本大小</td><td>日志 <strong>10.31 GiB</strong> vs 公式 1048576 × 10560 B = <strong>10.56 GiB</strong></td><td>差 2.4%，两者并列</td><td><code>ultralong_1m_result.json</code> / <code>kvpool3g_result.json</code></td></tr><tr><th>引擎自报 host memory lock（单流）</th><td>138 blocks / <strong>12.35 GiB</strong></td><td>实测</td><td><code>kvpool3g_result.json</code></td></tr><tr><td>引擎自报 host memory lock（batch2 / 256K 槽）</td><td><strong>18.02 GiB</strong>，多出的 5.67 GiB ≈ 2 × 2.58 GiB</td><td>实测 → <strong>并发槽本来就是流式 KV</strong></td><td>L2S 臂日志 + 12-30 12:45 源码改判</td></tr><tr><th>请求期 KV 换页</th><td><code>92.85% of 3034810 block reads hit VRAM, 874.5 MiB read from RAM</code></td><td>实测 → 有 "read from RAM" 就是在换页</td><td>L2S 臂日志</td></tr><tr><th>GTT 额度</th><td>TTM limit 31.4 GiB、已用 11.9 GiB → 余量 ≈ <strong>19 GiB</strong></td><td>实测</td><td>orig 线启动日志</td></tr><tr><th>专家槽单价</th><td>UD-IQ4_XS <strong>1.6249 MiB/槽</strong> → 10240 = 16.25 GiB；AD pack 1.734 MiB → 17.34 GiB（多占 1.1 GiB）</td><td>实测</td><td>orig / AD 两线日志</td></tr><tr><th>生产稳态 free</th><td>698 MiB（everything loaded）→ 5 窗 capture 后 <strong>584 MiB</strong>；红线 <strong>512 MiB</strong>（#2065 换页）</td><td>实测</td><td>8080 部署记录</td></tr><tr><th>视觉从 GPU 挪到 CPU 返还</th><td><strong>+951 MiB</strong>（仅原版线是真钱，AD 线视觉已在 CPU = 0）</td><td>实测</td><td>orig 线 <code>strata-vision</code> 日志</td></tr><tr><th>原版线可支配额</th><td>584 + 951 + 164（驻留 49152→32832）+ 128（垫 640→512）= <strong>1827 MiB</strong></td><td>现算</td><td><code>strata-8080-prod-deploy.md</code></td></tr><tr><th>全专家不动时最大并发 N</th><td>32K 槽 <strong>4 路</strong>（1812，刚好榨干）、128K <strong>3 路</strong>、256K <strong>2 路</strong>、512K <strong>1 路</strong>、1M <strong>0 路</strong>（1956 &gt; 1827）</td><td>由上表推得</td><td>同上</td></tr><tr><th>开 batch-mtp 后</th><td>每槽 +33 MiB（源码推）→ 32K 降到 <strong>3 路</strong>（4 路差 117 MiB ≈ 让出 72 个专家）</td><td>推算</td><td>同上</td></tr><tr><th>每加一路的真实占用</th><td><strong>541 MiB</strong>（引擎自报 0.44 GiB 槽 + 48 MiB drafter）→ 比源码推的 +33 MiB 高一个量级</td><td>实测（老线 batch2 台 free 1032 vs 单流 698，差 334 MiB ÷ 槽数另算）</td><td><code>strata-8080-prod-deploy.md:173</code></td></tr><tr><th>现场能塞几路</th><td>生产 698 ÷ 541 = <strong>1.29 → 只能 1 路</strong>；batch=4 需 ~2164 MiB &gt; 测试台现场 2114 MiB</td><td>实测</td><td>同上</td></tr><tr><th>让专家的换法</th><td><strong>611–615 个专家 = 1 GiB</strong>（两处记录差 4，属同一量级）</td><td>实测</td><td><code>strata-8080-prod-deploy.md:108/130</code></td></tr><tr><th>三者互斥</th><td>1M 槽（10.56 GiB pinned）+ 全专家 10240（16.25 GiB 显存）+ 共享池 <strong>不能同时成立</strong>（10.56 + 16.25 = 26.81 GiB &gt; 可用 ≈23.4 GiB）</td><td>源码 + 额度现算</td><td>同上</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>会话记忆/strata-8080-prod-deploy.md</code>（10:42 之后的"每槽字节公式修正"一节，含上表 6 列）、<code>memory\strata-rdna3-concurrency.md:114</code>、<code>实测记录/2026-12-29_Strata并发测试/kvpool3g_result.json</code> / <code>final_solo_1m_summary.json</code> / <code>ultralong_1m_result.json</code>。</p>
+<p><strong>这张表说明了什么</strong>：<strong>"851 MiB/槽"是错的</strong>（那是 512K 槽撑出来的，不是常数）；正确的账是每槽 = 73 MiB 常数 + 1550 B/格，所以<strong>槽长直接决定能开几路</strong>：想让 1M 也并发就得砍专家或砍驻留，而生产现场 free 只有 698 MiB，加一路 541 MiB → 结构上就只够单路。</p></blockquote>
+<h6>表8 · 未闭环的现场闸门</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>闸门 / 现象</th><th>读数</th><th>判读</th></tr></thead><tbody><tr><td>D2w（把 ring 从 32832 抬回 49152）</td><td>预置 <code>free ≥ 1500 MiB</code> 才允许改，实测 free <strong>1210</strong> → 该臂被跳过</td><td>事后核算：3 个环各 +16320 格 = <strong>+489 MiB</strong> → 最低 free ≈ <strong>567 MiB</strong>，贴红线</td></tr><tr><td>serve 自检 <code>--parallel 2</code></td><td>装不下 → 打 <code>INFO batch_fit=N</code> 后 <strong>exit 75</strong> 减半重启；被迫流式 → <strong>exit 78</strong>；<code>force_parallel:true</code> 才强开</td><td>没有内置收益模型，只看"是否被迫流式 + 实测槽数"</td></tr><tr><td><code>#2065</code></td><td>free &lt; 512 MiB 会开始换页</td><td>64K 那行 ‼超档 与 C4（free 312）都在这条线以下</td></tr><tr><th>AD 线另账</th><td>视觉已在 CPU（+0）、<code>--ple-io ram</code> 锁 14.3 GiB、专家单价 1.734 MiB、净缺 <strong>0.73 GiB</strong></td><td>与原版线不通用，别混表</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>strata-8080-prod-deploy.md</code>、<code>strata-rdna3-concurrency.md</code>，以及 D2w 臂被跳过的运行记录。</p>
+<p><strong>这张表说明了什么</strong>：现场闸门把并发堵死了 —— 抬环的那臂因 free 1210 &lt; 1500 被自动跳过，硬开则 exit 75/78 自检会减半重启或拒启；<strong>不是"不想并发"，是 512 MiB 红线 + 每路 541 MiB 这两个数一起不允许</strong>。</p></blockquote>
+<hr>
+
+<h3>6.3 解码带宽上限</h3>
+<p>「这块 XTX 到底该跑多快」的答案是分层锚，不是一个数。三个上限锚 + 本机落点如下（<b>注意本机 gfx1100 的顺序读上限未实测，638.5 GB/s 是 R9700 / gfx1201 平台的数，只能当乐观上界</b>）：</p>
+
+<h6>表11 · 三个天花板锚点 + 本机落点</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>锚点</th><th>数值</th><th>性质</th><th>出处 / 备注</th></tr></thead><tbody><tr><td>A1 · 理论上限</td><td><strong>960 GB/s</strong>（RX 7900 XTX 24GB GDDR6 规格）</td><td>厂商规格，非实测</td><td><code>measured:false</code>，只作分母上限</td></tr><tr><td>A2 · 顺序读实测</td><td><strong>637–640 GB/s</strong></td><td>第三方平台实测，<strong>本机未复核</strong>，且那台是 R9700 / gfx1201（RDNA4），显存体系不同</td><td><code>self_measured:false</code> → <strong>不与本机数字相除</strong></td></tr><tr><td>A3 · 社区同卡报告带</td><td><strong>570–650 GB/s</strong> 有效读带宽</td><td>社区同卡（XTX）他人数字，未复核</td><td><code>self_measured:false</code></td></tr><tr><th>本机 decode 单流</th><td><strong>235–242 tok/s</strong>（1024 tok 口径）／270–300 tok/s（256 tok 口径）—— 两档差 ~25% 是<strong>输出口径</strong>不是性能</td><td>实测</td><td>本批并发账</td></tr><tr><th>每 token 字节账</th><td>1.7–2.0 GB/token（激活专家 ≈ 280 个 × 1.6249 MiB + KV/权重常驻流量），<strong>取带宽推论</strong></td><td>推算</td><td><code>显存带宽跑不满调研_2026-12-29.md</code></td></tr><tr><th>本机隐含带宽</th><td>235 × (1.7–2.0) ≈ <strong>400–470 GB/s</strong> = 理论 960 的 <strong>42–49%</strong>、顺序读 637 的 <strong>63–74%</strong></td><td><strong>推算</strong>（<code>measured:false</code>）</td><td>同上</td></tr><tr><th>关掉投机解码对照</th><td><strong>92 tok/s</strong> ≈ 隐含 160–180 GB/s = 理论 <strong>17%</strong></td><td>实测 + 推算</td><td>同上</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-29_Strata并发测试/显存带宽跑不满调研_2026-12-29.md</code>、同目录 <code>社区同卡方案对比_2026-12-29.md</code>；机器账本 <code>data/bandwidth.json</code> 的 <code>ceiling_anchor</code>（3 条）、<code>implied_bandwidth</code>（2 条）、<code>measured_anchor</code>（22 条）、<code>community_same_card</code>（13 条）。</p>
+<p><strong>这张表说明了什么</strong>：三个锚点分别代表"规格上限 / 别人平台的顺序读 / 同卡社区经验带"，<strong>性质不同因此不可互相除</strong>；本机能锚定的只有 tok/s 与字节账，隐含带宽那两行是推算（<code>measured:false</code>），只能回答"离天花板不算远"，回答不了"差多少"。</p></blockquote>
+
+<div class="chart">
+<h4>图 3 · 单流 decode 实测区间（按输出口径分列，跨口径不可比）</h4>
+<svg viewBox="0 0 780 312" width="100%" role="img" aria-label="单流 decode 实测区间条形图" style="font-family:system-ui,'Microsoft YaHei',sans-serif"><line class="grid" x1="248.0" y1="34" x2="248.0" y2="272"/><text class="tick" x="248.0" y="288" text-anchor="middle">150</text><line class="grid" x1="311.5" y1="34" x2="311.5" y2="272"/><text class="tick" x="311.5" y="288" text-anchor="middle">170</text><line class="grid" x1="375.0" y1="34" x2="375.0" y2="272"/><text class="tick" x="375.0" y="288" text-anchor="middle">190</text><line class="grid" x1="438.5" y1="34" x2="438.5" y2="272"/><text class="tick" x="438.5" y="288" text-anchor="middle">210</text><line class="grid" x1="502.0" y1="34" x2="502.0" y2="272"/><text class="tick" x="502.0" y="288" text-anchor="middle">230</text><line class="grid" x1="565.5" y1="34" x2="565.5" y2="272"/><text class="tick" x="565.5" y="288" text-anchor="middle">250</text><line class="grid" x1="629.0" y1="34" x2="629.0" y2="272"/><text class="tick" x="629.0" y="288" text-anchor="middle">270</text><line class="grid" x1="692.5" y1="34" x2="692.5" y2="272"/><text class="tick" x="692.5" y="288" text-anchor="middle">290</text><line class="grid" x1="756.0" y1="34" x2="756.0" y2="272"/><text class="tick" x="756.0" y="288" text-anchor="middle">310</text><text class="lab" x="248" y="18">单流 decode tok/s（横轴同一刻度；每条是一套输出口径的实测区间）</text><text class="sub lab" x="236.0" y="56.5" text-anchor="end">512 tok 输出 / 16K–256K </text><text class="sub lab" x="236.0" y="69.5" text-anchor="end">提示词（生产口径）</text><rect class="band b0" x="346.4" y="54" width="171.4" height="22"/><text class="val" x="432.1" y="69" text-anchor="middle">181 – 235</text><path class="mk" d="M 512.9 65 l 5 -5 l 5 5 l -5 5 z"/><path class="mk" d="M 474.8 65 l 5 -5 l 5 5 l -5 5 z"/><path class="mk" d="M 366.8 65 l 5 -5 l 5 5 l -5 5 z"/><text class="sub lab" x="236.0" y="108.5" text-anchor="end">256 tok 输出 / 2K–256K </text><text class="sub lab" x="236.0" y="121.5" text-anchor="end">提示词（并发总账口径）</text><rect class="band b1" x="514.1" y="106" width="210.2" height="22"/><text class="val" x="619.2" y="121" text-anchor="middle">233.8 – 300</text><text class="sub lab" x="236.0" y="160.5" text-anchor="end">1,034,021 tok 提示词 / 512 tok </text><text class="sub lab" x="236.0" y="173.5" text-anchor="end">输出（1M 冷跑）</text><rect class="band b2" x="287.7" y="158" width="5.0" height="22"/><text class="val" x="290.2" y="173" text-anchor="middle">162.5 – 162.5</text><text class="sub lab" x="236.0" y="212.5" text-anchor="end">MTP-DF2 对照 9 请求中位数（生产环 </text><text class="sub lab" x="236.0" y="225.5" text-anchor="end">49152）</text><rect class="band b3" x="462.9" y="210" width="70.5" height="22"/><text class="val" x="498.2" y="225" text-anchor="middle">217.7 – 239.9</text><line class="axis" x1="248" y1="272" x2="756" y2="272"/><text class="note" x="248" y="304">◆ = 生产 8080 的 v2.0.2 验收单点（16K 235 / 64K 223 / 256K 189，512 tok 口径）。prefill 另账：4477–6246 tok/s，与 decode 始终分列。</text></svg>
+<p class="cap">数据来源 <code>data/bandwidth.json</code> 的 <code>measured_decode_range</code> 与 <code>measured_anchor</code>。同一台机器同一个配置，<b>输出长度口径不同就差 20% 以上</b>：512 tok 口径 181–235，256 tok 口径 233.8–300。性能数字离开口径就是噪音。</p>
+</div>
+
+<div class="chart">
+<h4>图 4 · 上限锚与本机位置（GB/s 口径，含推算）</h4>
+<svg viewBox="0 0 780 300" width="100%" role="img" aria-label="显存带宽天花板锚点柱状图" style="font-family:system-ui,'Microsoft YaHei',sans-serif"><line class="grid" x1="56.0" y1="204.0" x2="766.0" y2="204.0"/><text class="tick" x="50" y="207.5" text-anchor="end">0</text><line class="grid" x1="56.0" y1="170.0" x2="766.0" y2="170.0"/><text class="tick" x="50" y="173.5" text-anchor="end">200</text><line class="grid" x1="56.0" y1="136.0" x2="766.0" y2="136.0"/><text class="tick" x="50" y="139.5" text-anchor="end">400</text><line class="grid" x1="56.0" y1="102.0" x2="766.0" y2="102.0"/><text class="tick" x="50" y="105.5" text-anchor="end">600</text><line class="grid" x1="56.0" y1="68.0" x2="766.0" y2="68.0"/><text class="tick" x="50" y="71.5" text-anchor="end">800</text><line class="grid" x1="56.0" y1="34.0" x2="766.0" y2="34.0"/><text class="tick" x="50" y="37.5" text-anchor="end">1000</text><rect class="ceil c0" x="84.4" y="40.8" width="85.2" height="163.2"/><text class="val" x="127.0" y="34.8" text-anchor="middle">960</text><text class="sub lab" x="127.0" y="222.0" text-anchor="middle">理论规格 960</text><text class="tick" x="127.0" y="240.5" text-anchor="middle">100%</text><rect class="ceil c1" x="226.4" y="95.5" width="85.2" height="108.5"/><rect class="bandr" x="226.4" y="95.2" width="85.2" height="3.0"/><text class="val" x="269.0" y="89.5" text-anchor="middle">638.5</text><text class="sub lab" x="269.0" y="222.0" text-anchor="middle">顺序读可达 </text><text class="sub lab" x="269.0" y="234.5" text-anchor="middle">638.5（R9700 </text><text class="sub lab" x="269.0" y="247.0" text-anchor="middle">平台，非本机）</text><text class="tick" x="269.0" y="265.5" text-anchor="middle">67%</text><rect class="ceil c2" x="368.4" y="100.3" width="85.2" height="103.7"/><rect class="bandr" x="368.4" y="93.5" width="85.2" height="13.6"/><text class="val" x="411.0" y="94.3" text-anchor="middle">610</text><text class="sub lab" x="411.0" y="222.0" text-anchor="middle">社区同卡实用天花板 </text><text class="sub lab" x="411.0" y="234.5" text-anchor="middle">610（570–650，折算）</text><text class="tick" x="411.0" y="253.0" text-anchor="middle">64%</text><rect class="ceil c3" x="510.4" y="124.1" width="85.2" height="79.9"/><rect class="bandr" x="510.4" y="124.1" width="85.2" height="11.9"/><text class="val" x="553.0" y="118.1" text-anchor="middle">470</text><text class="sub lab" x="553.0" y="222.0" text-anchor="middle">本机隐含带宽占用 </text><text class="sub lab" x="553.0" y="234.5" text-anchor="middle">400–470 GB/</text><text class="sub lab" x="553.0" y="247.0" text-anchor="middle">s（推算，理论 ~42/49%）</text><text class="tick" x="553.0" y="265.5" text-anchor="middle">49%</text><rect class="ceil c4" x="652.4" y="173.4" width="85.2" height="30.6"/><rect class="bandr" x="652.4" y="173.4" width="85.2" height="3.4"/><text class="val" x="695.0" y="167.4" text-anchor="middle">180</text><text class="sub lab" x="695.0" y="222.0" text-anchor="middle">关投机时的隐含带宽（同卡对照） </text><text class="sub lab" x="695.0" y="234.5" text-anchor="middle">160–180 GB/</text><text class="sub lab" x="695.0" y="247.0" text-anchor="middle">s（推算，理论 ~17/19%）</text><text class="tick" x="695.0" y="265.5" text-anchor="middle">19%</text><line class="axis" x1="56" y1="204" x2="766" y2="204"/><text class="note" x="56" y="290">GB/s；右下角百分比 = 占 960 GB/s 规格的份额。深色实心 = 单一锚值，斜纹带 = 实测/折算区间。</text></svg>
+<p class="cap">数据来源 <code>data/bandwidth.json</code>。960 GB/s 是规格值（<b>不是实测</b>），638.5（带 637–640）是作者 R9700 平台顺序读实测（<b>非本机</b>），610（带 570–650）是社区同卡三个独立引擎折算；本机的 400–470 是 <b>tok/s × 1.7–2.0 GB/token 的推算隐含带宽，未做计数器验证</b>。</p>
+</div>
+
+<h4>同卡社区天花板参照（<b>只并列，不与本机数字相除</b>）</h4>
+<div class="tscroll"><table class="data"><thead><tr><th>引擎 / 口径</th><th>同卡关系</th><th>decode tok/s</th><th>prefill tok/s</th><th>备注</th></tr></thead><tbody><tr><th>Carnelian 分叉</th><td>同卡同模型</td><td class="num">302</td><td class="num">5700–6200</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><th>Caldera struct 口径</th><td>同卡</td><td class="num">336</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><th>Caldera conv 口径</th><td>同卡</td><td class="num">158</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><th>Caldera spec OFF</th><td>同卡</td><td class="num">92</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><th>DSH 方案</th><td>同卡</td><td class="num">150</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><td>非审查版（128K）</td><td>—</td><td class="num">68–75</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><td>12BK 调优潮（代码题）</td><td>—</td><td class="num">300</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><td>12BK 调优潮（1M 长上下文 decode）</td><td>—</td><td class="num">103</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><td>llama.cpp 27B 档</td><td>27B 稠密</td><td class="num">20–35</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><td>Vulkan 7B 档</td><td>7B</td><td>—</td><td class="num">3200</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><td>Strata v0.2.2 12K</td><td>—</td><td class="num">50–57.6</td><td class="num">819–858</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><th>Avalon vs Strata（同一小模型对照）</th><td>小模型</td><td class="num">92.5</td><td>—</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr><tr><th>官方 Strata vs 本机 fork prefill</th><td>同包三阶段</td><td>—</td><td>[754, 1206, 2440]</td><td>社区/他人报告，本机未复核 —— 只作天花板参照，不与本机数字相除</td></tr></tbody></table></div>
+
+<h4>为什么「没跑满」主要不是 kernel 写得差</h4>
+<h6>表12 · 五层软件税（<strong>份额是推断，未做分解实测</strong>）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>层</th><th>内容</th><th>已抓到的实测证据</th><th>推断份额</th><th>证据强度</th></tr></thead><tbody><tr><td>L1 · 启动/调度</td><td>单 kernel 仅 28 µs、每层 19 次 launch、每 block ~45 次；池化对照 1.585 vs 2.393 ms = <strong>1.51x</strong>；<code>--no-pool</code> 38.73 vs 26.32 ms/token → 宿主环 <strong>12.4 ms/token</strong>；每层固定 0.258 ms；<code>ms_host</code> 显示 GPU 空转</td><td>实测</td><td class="num"><strong>15–25%</strong></td><td>强</td></tr><tr><td>L2 · kernel 访存形态</td><td>A770 例：180.4 → 259.8 µs（73 → 51 GB/s 有效）；dense GEMV 只吃到 <strong>~16%</strong> 带宽；每行 32 → 64 线程后单元实测 <strong>248.5 GB/s</strong></td><td>实测（部分为外部 kernel 单元测）</td><td>与 L3 合计 <strong>15–25%</strong></td><td>中</td></tr><tr><td>L3 · 专家装载</td><td>16.25 GiB arena 里每个专家约 <strong>1.6 MiB</strong>；串行残余链（load→route→exec 不重叠）；CPU 兜底路由 42.55 / 28.9 GB/s（<strong>本机未出现 CPU miss</strong>，此数为对照）</td><td>实测 + 对照</td><td>与 L2 合计 <strong>15–25%</strong></td><td>中</td></tr><tr><td>L4 · 投机窗口</td><td><code>--spec 3</code> = 3+1；接受率 65–83% → 每循环净 3.0–3.5 token；structured 336 @ 93.6% vs conversational 158 @ 65.6% = <strong>2.1x 差</strong>；spec 全关 92 tok/s</td><td>实测</td><td class="num"><strong>10–20%</strong></td><td>中</td></tr><tr><td>L5 · 逐 token 固定开销</td><td>QSA top-k + <code>kv_gather_q8_step</code>、router softmax + argsort、若干 norm、采样、LM head、PLE <code>ngram_rows</code> / mmap 缺页</td><td>定性</td><td class="num"><strong>5–15%</strong></td><td>弱-中</td></tr><tr><th><strong>拆账</strong></th><td>硬件税（GDDR 规格到顺序读之间的 <strong>33–34%</strong>）+ 软件税（顺序读/社区带之下的 <strong>22–30%</strong>）</td><td><strong>未结案</strong></td><td>—</td><td>要把 <code>STRATA_DECODE_TIMING=1</code> + <code>STRATA_VERIFY_PROFILE=1</code> 同时开、做成逐层分解才算实测</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-29_Strata并发测试/显存带宽跑不满调研_2026-12-29.md</code> 的 L1–L5 分段；机器账本 <code>data/bandwidth.json</code>（64 条：<code>launch_bound_evidence</code> 12 / <code>layer_tax_share</code> 4 / <code>gap_split</code> 2 / <code>measured_decode_range</code> 1 / <code>voided_or_not_applicable</code> 3 / <code>untested</code> 1 / <code>lever_ranking</code> 1 等）。</p>
+<p><strong>这张表说明了什么</strong>：证据链本身（kernel 时长、launch 次数、池化对照、宿主环 12.4 ms/token、GEMV 只吃 16% 带宽、spec 全关只剩 92 tok/s）<strong>全是实测</strong>，但"每层占几个百分点"<strong>全是推断</strong>（<code>layer_tax_share</code> 一律 <code>measured:false</code>）——站点正文要按"未结案的 22–30% 软件税"来讲，不能当成已分解结论；杠杆排序上，先把 fixture/验收口径钉死 &gt; 调 spec 窗口 &gt; kernel 融合 &gt; 并发（本机已证是负优化方向）&gt; 追硬件税（别追）。</p></blockquote>
+<hr>
+
+<div class="voided">
+<h4>这一节里必须标作废 / 未测的条目</h4>
+<div class="tscroll"><table class="data"><thead><tr><th>条目</th><th>判定</th><th>原因</th></tr></thead><tbody><tr><td>CPU 专家池 miss 路径带宽（DRAM 42.55 GB/s + PCIe 28.9 GB/s）</td><td>不适用于本机</td><td>作者实测的另一条路径；本机全 10240 专家驻显存、专家缓存命中率 100%（引擎日志 198949/199040），零 miss</td></tr><tr><td>『本机隐含 637–640 GB/s 已到顺序读天花板』</td><td>作废（口径误用）</td><td>637–640 GB/s 是 R9700/gfx1201 平台的顺序读实测，本机 XTX 未测；且本机是散读，拿顺序读上界宣称“已到达天花板”不成立</td></tr><tr><td>『bs=1 解码是带宽绑，所以带宽没跑满是 kernel 写得差』</td><td>作废（两句话并存）</td><td>vLLM 官方博客同时承认“理想 bs=1 是带宽绑”与“小层 eager 时启动开销主导、GPU 空转”；本机属后者为主 —— 图与融合把现实拉回理想，不是单纯 kernel 带宽问题</td></tr></tbody></table></div><ul><li><b>未实测：</b>XTX 自己的顺序读上限（作者 637–640 是 R9700 平台）</li><li><b>未实测：</b>本机缺口分配的逐项实测（STRATA_DECODE_TIMING=1 与 STRATA_VERIFY_PROFILE=1 未跑，后者会拖慢解码，只作对比不作测速）</li><li><b>未实测：</b>GPU_MAX_HW_QUEUES=16 对本机 decode 的 micro 影响（作者注 gfx1200/1201 上“5 队列比 16 队列省 2–3.6%”，未在本机验证）</li><li><b>未实测：</b>--spec 4 / --spec-min-p 组合在本机的 A/B（只有 MTP vs DF2 的 spec3/5/7 对照）</li><li><b>未实测：</b>换结构化 fixture 后本机的接受率上限（杠杆最大、不动带宽，未测）</li></ul>
+</div>
+
+<h3>6.4 投机解码对照</h3>
+<p>两轮实验：第一轮在<b>生产环 49152 + GPU 视觉</b>下比 MTP（spec3）与 DFlash2（spec7 / spec3），512 tok 输出口径、短提示词三类 fixture（表 9）；第二轮是<b>严格等宽</b>对照（都加 <code>--suffix-draft 0</code>），真实题目 fixture、自然停止口径、逐题配对（表 10）。</p>
+
+<h6>表9 · MTP vs DFlash2（生产环 49152 + 视觉 GPU，512 tok 输出，9 题合并）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>臂</th><th>配置</th><th>decode tok/s</th><th>接受率（drafter）</th><th>接受/起草（合计）</th><th>free MiB（最低）</th><th>启动耗时</th><th>结论标记</th></tr></thead><tbody><tr><th><strong>M</strong></th><td><code>--mtp mtp-rt</code>，名义 <code>--spec 3</code>（<code>suffix-draft</code> 默认 3 → 实际窗口可撑到 <strong>5</strong>，<code>mtp_max=3</code>）</td><td class="num"><strong>229.7</strong></td><td class="num">75.78%</td><td class="num">2457 / 3386</td><td>698（584）</td><td>27.77 s</td><td>生产在用</td></tr><tr><th><strong>D</strong></th><td>DFlash2，<code>--spec 7 --draft-cap 7</code>（窗口 up to 7）</td><td class="num"><strong>239.9</strong></td><td class="num"><strong>64.53%</strong></td><td class="num">2676 / 4286</td><td>938（856）</td><td>20.88 s</td><td>更快但更费主机草稿预算</td></tr><tr><td><strong>D3</strong></td><td>DFlash2，<code>--spec 3 --draft-cap 3</code>（窗口 up to 3）</td><td class="num"><strong>217.7</strong></td><td class="num">75.92%</td><td class="num">2260 / 2983</td><td>958（876）</td><td>19.40 s</td><td>等宽对照，反而最慢</td></tr><tr><th>M 分题型</th><td>structured / conversational / prose</td><td class="num">243.5 / 225.9 / 226.8</td><td>79.94% / 75.78% / 65.80%</td><td>—</td><td class="num">698</td><td>—</td><td>接受率随题型跨度 14 个百分点</td></tr><tr><th>D 分题型</th><td>structured / conversational / prose</td><td class="num">286.1 / 232.6 / 239.9</td><td>67.13% / 57.34% / 65.16%</td><td>—</td><td class="num">938</td><td>—</td><td>structured 是 DF2 甜点（+17.5% 对 M）</td></tr><tr><td>D3 分题型</td><td>structured / conversational / prose</td><td class="num">238.6 / 217.7 / 204.2</td><td>79.31% / 76.43% / 73.63%</td><td>—</td><td class="num">958</td><td>—</td><td>—</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-29_MTP-DF2对比/summary_tables.json</code>；机器账本 <code>data/spec-decoding.json</code>（<code>ab_prod_ring</code> / <code>ab_prod_ring_overall</code>）。<strong>注意不等宽</strong>：M 实际窗口 up to 5、D up to 7、D3 up to 3，且 DF2 的 drafter 不占 <code>--mtp</code> 那份草稿显存（M 侧 draft 头 927 MiB），所以 free 不同。<strong>等宽对照在表10</strong>。</p>
+<p><strong>这张表说明了什么</strong>：本批最反直觉的一条 —— <strong>接受率高 ≠ 解码快</strong>。D3 的接受率（75.92%）比 D（64.53%）高 11 个百分点，decode 却慢 9.3%（217.7 vs 239.9）；窗口宽一点、多拒几票，只要每窗净推进的 token 更多就更快。</p></blockquote>
+<h6>表10 · 等宽阶梯（真实提示，自然停止，每档 12 题）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>臂</th><th>宽度</th><th>档</th><th>avg_T（每窗净推进）</th><th>token/窗</th><th>步数 ÷ 1k tok</th><th>decode tok/s</th><th>每题中位 decode</th><th>ms/窗</th><th>verify ms/窗</th><th>draft ms/窗</th><th>接受率</th><th>prefill tok/s</th></tr></thead><tbody><tr><td>M2</td><td>严格 2</td><td>16K</td><td class="num">1.771</td><td class="num">1.622</td><td class="num">616.4</td><td class="num">192.71</td><td class="num">196.51</td><td class="num">8.419</td><td class="num">7.275</td><td class="num">1.136</td><td class="num">80.76%</td><td class="num">5280.1</td></tr><tr><td>M2</td><td>严格 2</td><td>64K</td><td class="num">1.812</td><td class="num">1.661</td><td class="num">602.1</td><td class="num">188.98</td><td class="num">181.53</td><td class="num">8.788</td><td class="num">7.592</td><td class="num">1.187</td><td class="num">81.10%</td><td class="num">5683.7</td></tr><tr><td>M2</td><td>严格 2</td><td>256K</td><td class="num">1.718</td><td class="num">1.584</td><td class="num">631.2</td><td class="num">170.33</td><td class="num">175.74</td><td class="num">9.301</td><td class="num">8.105</td><td class="num">1.183</td><td class="num">81.43%</td><td class="num">5694.1</td></tr><tr><td>M3</td><td>严格 3</td><td>16K</td><td class="num">2.267</td><td class="num">1.930</td><td class="num">518.2</td><td class="num"><strong>201.73</strong></td><td class="num">202.16</td><td class="num">9.565</td><td class="num">7.750</td><td class="num">1.801</td><td class="num">73.34%</td><td class="num">5508.3</td></tr><tr><td>M3</td><td>严格 3</td><td>64K</td><td class="num">2.892</td><td class="num">2.849</td><td class="num">351.0</td><td class="num">260.28</td><td class="num">190.35</td><td class="num">10.945</td><td class="num">8.790</td><td class="num">2.147</td><td class="num"><strong>97.78%</strong></td><td class="num">6051.7</td></tr><tr><td>M3</td><td>严格 3</td><td>256K</td><td class="num">2.109</td><td class="num">1.838</td><td class="num">544.1</td><td class="num">177.59</td><td class="num">178.81</td><td class="num">10.349</td><td class="num">8.527</td><td class="num">1.809</td><td class="num">75.67%</td><td class="num">6005.0</td></tr><tr><td>D2</td><td>严格 2</td><td>16K</td><td class="num">1.704</td><td class="num">1.538</td><td class="num">650.3</td><td class="num">172.75</td><td class="num">167.70</td><td class="num">8.902</td><td class="num">7.310</td><td class="num">1.580</td><td class="num">76.49%</td><td class="num">5550.0</td></tr><tr><td>D2</td><td>严格 2</td><td>64K</td><td class="num">1.678</td><td class="num">1.478</td><td class="num">676.5</td><td class="num">161.37</td><td class="num">159.51</td><td class="num">9.161</td><td class="num">7.595</td><td class="num">1.555</td><td class="num">70.44%</td><td class="num">6015.7</td></tr><tr><td>D2</td><td>严格 2</td><td>256K</td><td class="num">1.630</td><td class="num">1.401</td><td class="num">713.7</td><td class="num">146.30</td><td class="num">144.10</td><td class="num">9.578</td><td class="num">8.106</td><td class="num">1.460</td><td class="num">63.84%</td><td class="num">5710.7</td></tr><tr><td>D3</td><td>up to 3</td><td>16K</td><td class="num">2.248</td><td class="num">1.859</td><td class="num">537.9</td><td class="num">197.70</td><td class="num">187.82</td><td class="num">9.404</td><td class="num">7.783</td><td class="num">1.608</td><td class="num">68.95%</td><td class="num">5473.8</td></tr><tr><td>D3</td><td>up to 3</td><td>64K</td><td class="num">2.167</td><td class="num">1.750</td><td class="num">571.3</td><td class="num">182.22</td><td class="num">170.30</td><td class="num">9.606</td><td class="num">7.988</td><td class="num">1.604</td><td class="num">64.41%</td><td class="num">6018.5</td></tr><tr><td>D3</td><td>up to 3</td><td>256K</td><td class="num">1.989</td><td class="num">1.585</td><td class="num">630.8</td><td class="num">159.20</td><td class="num">146.39</td><td class="num">9.959</td><td class="num">8.451</td><td class="num">1.497</td><td class="num">59.19%</td><td class="num">5772.5</td></tr><tr><td>M4</td><td>严格 4（<strong>未跑完</strong>）</td><td>16K</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0 题（缺测）</td></tr><tr><td>M4</td><td>严格 4</td><td>64K</td><td class="num">2.355</td><td class="num">2.045</td><td class="num">489.1</td><td class="num">194.83</td><td class="num">234.10</td><td class="num">10.494</td><td class="num">8.316</td><td class="num">2.170</td><td class="num">77.01%</td><td>仅 2 题 → 不作结论</td></tr><tr><td>M4</td><td>严格 4</td><td>256K</td><td class="num">2.380</td><td class="num">2.000</td><td class="num">500.0</td><td class="num">182.27</td><td class="num">182.27</td><td class="num">10.973</td><td class="num">8.750</td><td class="num">2.220</td><td class="num">72.44%</td><td>仅 1 题 → 不作结论</td></tr></tbody></table></div>
+<p><strong>配对检验与选型判决（M3 − M2，35 对同题）</strong></p>
+<div class="tscroll"><table class="data"><thead><tr><th>量</th><th>读数</th><th>说明</th></tr></thead><tbody><tr><th>avg_T</th><td>1.75 → 2.12（<strong>+24.1%</strong>，35 对中 35 胜 0 负）</td><td>每窗净推进变多</td></tr><tr><th>token/窗</th><td>+17.1%；步数 ÷ 1k tok</td><td class="num">−13.9%</td></tr><tr><th>draft ms/窗</th><td>1.18 → 1.80（<strong>+55%</strong>，占窗口增量的 60%）</td><td>宽度成本主要花在起草</td></tr><tr><th>verify ms/窗</th><td>+5.7%；ms/窗</td><td class="num">+12.2%</td></tr><tr><th>decode 中位</th><td>185.0 → 187.9（<strong>+4.1%</strong>），bootstrap 95% CI [+0.6%, +8.7%]，p_boot = 0.0376，<strong>Holm 校正后 adj p = 0.113 → 未过</strong></td><td>分档：16K +1.7%、<strong>64K +7.8%（adj 0.038，唯一过关）</strong>、256K +0.1%</td></tr><tr><th>端到端总时长</th><td>150 s → 142 s（+5.2%）；64K 省 8.8%，256K −0.8%（噪声内）</td><td>—</td></tr><tr><th>接受率 vs 增益</th><td>Spearman <strong>−0.647</strong>；盈亏平衡 acc2 ≈ <strong>0.883</strong></td><td>acc2 ≥ 0.88 的 12 题中位 <strong>−5.6%</strong>、最差 −13% → 高接受率题反而被拖慢</td></tr><tr><th>尾部 / 显存</th><td>0 题 decode &lt; 150 tok/s；VRAM +5.2 MiB（48.3 → 53.5）</td><td>—</td></tr><tr><th><strong>判决</strong></th><td><strong>维持 <code>--spec 3</code></strong>（M3），不换 DF2、不升到 4</td><td>端到端小幅为正但整体显著性不足，唯一稳的是 64K 档</td></tr><tr><th><strong>已知缺口</strong></th><td><code>suffix=3</code>（生产真实口径，窗口可撑到 5）<strong>未做等宽实测</strong></td><td>标记 <code>measured:false</code></td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-30_MTP等宽阶梯/</code>（各臂 jsonl，<code>STRATA_DECODE_TIMING=1</code> 采集；<strong>未开</strong> <code>STRATA_VERIFY_PROFILE</code>，因它会拖慢 decode 本身），配对检验与判决在记忆 <code>mtp-df2-real-prompt-steps.md</code>（S5 节）；表9 在记忆 <code>strata-dflash2-ab.md</code>。机器账本 <code>data/spec-decoding.json</code>（<code>equal_width_step</code> 15 条 + <code>decision</code> 2 条）。</p>
+<p><strong>这张表说明了什么</strong>：等宽对照下 MTP 一路压住 DFlash2（同宽 2 时 192.7 vs 172.7、188.98 vs 161.37、170.33 vs 146.30），DF2 表9 里那次 239.9 的领先<strong>是用更宽的窗口（up to 7）换的</strong>；而把宽度从 3 加到 4 的边际收益（每窗多 0.25 token）抵不上 draft 时间的继续上涨，加上"接受率越高反而越慢"（−0.647），所以 <code>--spec 3</code> 是本卡的甜点而不是随手参数。</p></blockquote>
+<hr>
+
+<div class="chart">
+<h4>图 5 · 等宽对照：每题中位 decode（同版同口径配对）</h4>
+<svg viewBox="0 0 780 288" width="100%" role="img" aria-label="等宽投机解码对照柱状图" style="font-family:system-ui,'Microsoft YaHei',sans-serif"><line class="grid" x1="56.0" y1="226.0" x2="766.0" y2="226.0"/><text class="tick" x="50" y="229.5" text-anchor="end">0</text><line class="grid" x1="56.0" y1="186.8" x2="766.0" y2="186.8"/><text class="tick" x="50" y="190.3" text-anchor="end">46</text><line class="grid" x1="56.0" y1="147.6" x2="766.0" y2="147.6"/><text class="tick" x="50" y="151.1" text-anchor="end">92</text><line class="grid" x1="56.0" y1="108.4" x2="766.0" y2="108.4"/><text class="tick" x="50" y="111.9" text-anchor="end">138</text><line class="grid" x1="56.0" y1="69.2" x2="766.0" y2="69.2"/><text class="tick" x="50" y="72.7" text-anchor="end">184</text><line class="grid" x1="56.0" y1="30.0" x2="766.0" y2="30.0"/><text class="tick" x="50" y="33.5" text-anchor="end">230</text><rect class="bar p0" x="74.0" y="58.9" width="45.7" height="167.1"/><text class="val" x="96.8" y="52.9" text-anchor="middle">196.5</text><text class="sub" x="96.8" y="241.0" text-anchor="middle">M2</text><rect class="bar p1" x="125.7" y="54.1" width="45.7" height="171.9"/><text class="val" x="148.5" y="48.1" text-anchor="middle">202.2</text><text class="sub" x="148.5" y="241.0" text-anchor="middle">M3</text><rect class="bar p2" x="177.3" y="83.4" width="45.7" height="142.6"/><text class="val" x="200.2" y="77.4" text-anchor="middle">167.7</text><text class="sub" x="200.2" y="241.0" text-anchor="middle">D2</text><rect class="bar p3" x="229.0" y="66.3" width="45.7" height="159.7"/><text class="val" x="251.8" y="60.3" text-anchor="middle">187.8</text><text class="sub" x="251.8" y="241.0" text-anchor="middle">D3</text><text class="lab" x="174.3" y="266" text-anchor="middle">16K 提示词</text><rect class="bar p0" x="310.7" y="71.6" width="45.7" height="154.4"/><text class="val" x="333.5" y="65.6" text-anchor="middle">181.5</text><text class="sub" x="333.5" y="241.0" text-anchor="middle">M2</text><rect class="bar p1" x="362.3" y="64.1" width="45.7" height="161.9"/><text class="val" x="385.2" y="58.1" text-anchor="middle">190.4</text><text class="sub" x="385.2" y="241.0" text-anchor="middle">M3</text><rect class="bar p2" x="414.0" y="90.3" width="45.7" height="135.7"/><text class="val" x="436.8" y="84.3" text-anchor="middle">159.5</text><text class="sub" x="436.8" y="241.0" text-anchor="middle">D2</text><rect class="bar p3" x="465.7" y="81.2" width="45.7" height="144.8"/><text class="val" x="488.5" y="75.2" text-anchor="middle">170.3</text><text class="sub" x="488.5" y="241.0" text-anchor="middle">D3</text><text class="lab" x="411.0" y="266" text-anchor="middle">64K 提示词</text><rect class="bar p0" x="547.3" y="76.5" width="45.7" height="149.5"/><text class="val" x="570.2" y="70.5" text-anchor="middle">175.7</text><text class="sub" x="570.2" y="241.0" text-anchor="middle">M2</text><rect class="bar p1" x="599.0" y="73.9" width="45.7" height="152.1"/><text class="val" x="621.8" y="67.9" text-anchor="middle">178.8</text><text class="sub" x="621.8" y="241.0" text-anchor="middle">M3</text><rect class="bar p2" x="650.7" y="103.4" width="45.7" height="122.6"/><text class="val" x="673.5" y="97.4" text-anchor="middle">144.1</text><text class="sub" x="673.5" y="241.0" text-anchor="middle">D2</text><rect class="bar p3" x="702.3" y="101.5" width="45.7" height="124.5"/><text class="val" x="725.2" y="95.5" text-anchor="middle">146.4</text><text class="sub" x="725.2" y="241.0" text-anchor="middle">D3</text><text class="lab" x="647.7" y="266" text-anchor="middle">256K 提示词</text><line class="axis" x1="56" y1="226" x2="766" y2="226"/><text class="note" x="56" y="280">M2/M3 = MTP spec2/spec3；D2/D3 = DFlash2 spec2/spec3（cap 同宽）。均带 --suffix-draft 0，自然停止口径，每题中位（n_items 12）。</text></svg>
+<p class="cap">数据来源 <code>data/spec-decoding.json</code> 的 <code>equal_width_step</code>（<code>decode_tok_s_per_item_median</code>）。四条臂同版同口径，可以直接比。<b>结论：MTP 全面压住 DFlash2</b>（同宽 2 与同宽 3 都是），而 MTP 内部 spec3 &gt; spec2 的增益在 64K 档最明显（+7.8%，唯一 Holm 校正后过线的）。</p>
+</div>
+
+<div class="voided">
+<h4>6.4 的两条口径警告（本轮没测到的地方）</h4>
+<ul>
+<li><b>本轮全部等宽对照都在 <code>--suffix-draft 0</code> 下做。</b>生产默认 <code>suffix_draft=3</code> 会把 <code>--spec 3</code> 变成 mtp_max_t=3 / 实际 verify 窗口 5，<b>生产口径的 spec2 vs spec3 未测</b>（对应臂被砍）。M4 臂样本不足（n_items 最多 2），不进任何结论。</li>
+<li><b>配对只配到题目、配不到输出长度</b>：契约省略 temperature/top_p/top_k，走 thinking 采样（temp 1.0, top_p 0.95, top_k 20），解码本身是随机的。所以统计主报<b>每题中位</b>而不是 token 加权聚合值——M3/64K 两者差到 260.3 vs 190.4，因为有一条复读 79009 token 的样本把聚合值抬了上去。另：所谓「纯冷」仍命中公共系统提示前缀（每臂 38/39 条 cache_n 非零，<code>log_cache_n</code> 恒 6017）——<b>跨臂同口径可比，但绝对时长比真正新会话快</b>。</li>
+</ul>
+</div>
+
+<h3>6.5 可选组件：排队层的实测（简表）</h3>
+<p>如果你在意的不是「同时跑几个模型」而是「多个 agent 抢一个模型时谁先答」，那么并发应该做在上层排队而不是引擎 batch。下面是一次 6 worker × C=1 的真实 agent 负载压测（<b>这是 <a href="#aifs">3.6 那个可选组件</a>的数据，不是部署必需</b>）：</p>
+<h6>表13 · queueMs 分布（C=1，排队时长即串行化的直接代价）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>优先级组</th><th>n</th><th>min</th><th>中位</th><th>p90</th><th>p95</th><th>max</th><th>均值</th><th>备注</th></tr></thead><tbody><tr><td>io（baseLevel 5）</td><td class="num">34</td><td class="num">1160</td><td class="num"><strong>8886.0</strong></td><td class="num">15575</td><td class="num">18995</td><td class="num">20229</td><td class="num">8643.8</td><td>tool 返回票也落这组</td></tr><tr><td>default（baseLevel 2）</td><td class="num">31</td><td class="num">1</td><td class="num"><strong>10391</strong></td><td class="num">21429</td><td class="num">22039</td><td class="num">30824</td><td class="num">10915.8</td><td>min=1 是首回空闲直发</td></tr><tr><td>batch（baseLevel 0）</td><td class="num">33</td><td class="num">1835</td><td class="num"><strong>11122</strong></td><td class="num">18954</td><td class="num">19223</td><td class="num"><strong>53665</strong></td><td class="num">12320.6</td><td>最长一条 = 靠 aging 熬到 5 级才派发</td></tr><tr><th>全部</th><td class="num">98</td><td class="num">1</td><td class="num">9872.5</td><td class="num">18995</td><td class="num">21429</td><td class="num">53665</td><td class="num">10600.6</td><td>98 条审计记录 = 98 次派发</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-30_aifs-agent-io压测/results/audit.ndjson</code>（每行的 <code>queueMs</code> 字段，由 <code>tools/build_io_scheduler.py</code> 现算分位数）；同目录 <code>analysis.json</code> 的 <code>concurrency</code> 与 <code>perWorker</code> 块交叉核对。机器账本 <code>data/io-scheduler.json</code> 的 <code>queue_ms_distribution</code>（4 条）。</p>
+<p><strong>这张表说明了什么</strong>：C=1 下排队中位 <strong>9.9 s</strong>、batch 组最长熬到 <strong>53.7 s</strong>（靠 aging 每 10 s 抬一级才派发完），这就是"公平"的标价 —— 引擎没闲着（利用率 0.999），等的是前面那条 1M 长请求。</p></blockquote>
+<h6>表14 · 串行化与公平性的三层独立读数 + 预注册判据</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>判据 / 证据</th><th>读数</th><th>判定</th></tr></thead><tbody><tr><td>P1 · 并发硬顶 C=1</td><td>aifs 采样 maxRunning = 1、engine 侧 maxActive = 1（2358 / 2351 次采样里<strong>没有任何一次 &gt;1</strong>）、chat 区间重叠对 = 0</td><td><strong>通过</strong></td></tr><tr><td>P2 · 不抢占 + 可靠性</td><td>高优先到达期间在飞请求未被中断：<strong>87 次存活、中断 0</strong>；aborted 0、httpErrors 0、networkErrors 0、queueTimeouts 0、queueCancelled 0；98 条全 HTTP 200</td><td><strong>通过</strong></td></tr><tr><td>P3 · tool 挂起让槽</td><td><code>toolWaits 92 = toolResumes 92 = finishReason==tool_calls 92</code>；时间戳对齐后 tool 时段被引擎空闲覆盖 <strong>0.9998</strong></td><td><strong>通过</strong></td></tr><tr><td>P4 · 票据与优先级</td><td>59 次严格越权<strong>全部</strong>可由"有效优先级更高"解释（effAtDispatch 公式失配 0 条）；同层 FIFO 破坏 0</td><td><strong>通过</strong></td></tr><tr><td>P5 · 短 prompt 优先</td><td><code>shortPromptOvertakes = 0</code>（既无正例也无反例）；389 组同层快照对<strong>全部 389 一致</strong></td><td><strong>部分通过（未证明该特性起作用）</strong></td></tr><tr><td>P6 · 防饿死（aging）</td><td>10 s/级可见抬级；batch 的 W_mat 排 <strong>51758 ms</strong>、W_docs 排 <strong>53665 ms</strong>（基础 0 级）最终都在 120 s 上限内派发完；max level 处 FIFO 破坏 0</td><td><strong>通过</strong></td></tr><tr><td>P7 · 端到端任务正确性</td><td>6 个 worker 全 exit 0、verifyScriptMatch 全 true；32 项 ground_truth 字段里唯一没拿满的是 W_code 6/7（差"题尾编号"1 项，<code>sig_occurrences</code> got=null，属 agent 抄写口径缺项，不是调度问题）；W_docs 有 1 次 tool 报错后自愈</td><td><strong>通过（1 项口径缺项如实记）</strong></td></tr><tr><td>P8 · 审计不丢</td><td>磁盘 <code>audit.ndjson</code> 98 行 = 内存取回 98（<code>maxEvents=200</code>）= stats 派发 98 = 完成 98 = 指标 98；内存/磁盘两侧时间戳最大偏差 2.66 ms</td><td><strong>通过</strong></td></tr><tr><th>并行折算（两种定义并列、<strong>不相除</strong>）</th><td>① 单流时间之和 ÷ 实际墙钟 = 339.59 ÷ 294.797 = <strong>1.152x</strong>；② 串行工作量（Σchat upMs 273.47 + Σtool 69.04 = 342.51）÷ 墙钟 = <strong>1.162x</strong></td><td>并发只买到 1.15–1.16x 墙钟收益，因为账只算在 tool 时间被并吞这块</td></tr><tr><td>引擎利用率</td><td>活动窗 273.741 s 内引擎忙 273.47 s（空闲 0.27 s）= <strong>0.999</strong> → <strong>调度层没让引擎闲着，慢在模型本身</strong></td></tr><tr><td>回归验收</td><td>aifs 重构套件 run1 <strong>58/62</strong>（4 条失败集中在 C=4 时的派发顺序断言、<code>force:false</code> 取消路径 409/504、单条 SIGTERM 时序，属测试脚本假设过严）→ stage3 <strong>62/62</strong></td></tr><tr><td>生产切换校验</td><td><code>/api/*</code> 逐项 <strong>14/15 通过</strong>；唯一失败：面板 <code>/api/fairshare/state</code> 的 <code>active</code> 字段读成 None（<code>online=true</code>、model/maxContext 正常、proxy 无错）→ 属面板字段映射，不影响转发行为</td></tr><tr><td>切换后端到端 Hermes 冒烟</td><td>走 aifs 的 Hermes 任务对标准答案 <strong>305771</strong> 精确匹配，4 轮 tool + 1 次 stop、5 条请求全 200、toolWaits=toolResumes=4、结束后 running=0；另有 <code>1..10000</code> 求和冒烟（4 种 tool、exit 0、答案一致）</td></tr><tr><td>时钟不确定度</td><td>Linux 主机与 Windows worker 侧固定偏差 <strong>8085.69 ms</strong>，半 RTT 校正 0.5 ms；锚点延迟 n=92（min 24.5 / med 52.8 / p90 81.1 / max 183.0 ms）→ 这就是未校正覆盖率 0.9553 与校正后 0.9998 的差因</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>实测记录/2026-12-30_aifs-agent-io压测/results/</code>（<code>preregistered_expectations.json</code>、<code>analysis.json</code>、<code>audit.ndjson</code>（queueMs 由 <code>tools/build_io_scheduler.py</code> 从原始行现算）、<code>samples_aifs.json</code>、<code>samples_eng.json</code>、<code>recorder_final.json</code>、<code>status_final.json</code>、<code>ground_truth.json</code>、<code>manifest.json</code>、<code>smoke_events.json</code>）；<code>实测记录/2026-12-30_aifs重构/server-accept-run1-results.json</code> / <code>server-accept-stage3-results.json</code>；<code>实测记录/2026-12-30_aifs切生产与发布/verify_http_results.json</code>。机器账本 <code>data/io-scheduler.json</code>（36 条）。</p>
+<p><strong>这张表说明了什么</strong>：调度层（8 判据 7 过、P5 记为"未证明起作用"）<strong>没有引入额外浪费</strong> —— 引擎在活动窗内忙 0.999、串行化在三个独立观测面（代理采样 / 引擎日志 / recorder）上互证一致、审计 98 条零丢失；换来的是"高优先到达时 87 次在飞请求零被掐"，代价是排队中位 9.9 s。也就是说：<strong>瓶颈不在 aifs，在模型的单流速度。</strong></p></blockquote>
+<hr>
+<p class="note">作废与保留并存的三条：「并发 6 路 = 6 倍吞吐」<b>作废</b>（墙钟收益只有 1.152x / 1.162x，引擎本身仍是单槽串行，收益全来自把 tool 等待期让给别人）；「tool 覆盖率 0.9553」<b>以校正口径 0.9998 为准</b>（跨机时钟差 8085.69 ms 未校正时会压低）；「内存审计接口只回 50 行 = 丢日志」<b>作废</b>（那是读取默认 limit，按 <code>limit=200</code> 取回后与磁盘 98 条完全相等）。</p>
+
+<h3>6.6 结论卡与数据侧作废清单</h3>
+<p>表 15 是这一整章的一句话版本（也是 <a href="#fingerprint">第四节</a>验收要对齐的目标态）；表 16 是<b>被实测推翻但仍留在账本里的旧结论</b>——照做的人如果从别处抄到过它们，以这张表为准。</p>
+<h6>表15 · 生产最终配置与一句话判决</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>项</th><th>取值</th><th>依据（同版内实测）</th></tr></thead><tbody><tr><th>引擎线</th><td>生产 8080 = 老线 stamp <code>f37edc6a</code>（新线数字只并列，不做跨版本差值）</td><td>12-30 10:42 用户切回 orig；面板变体随时会被切走，取数前先看 <code>updatedAt</code></td></tr><tr><th>并发</th><td><strong>单路，不开 <code>--batch</code></strong></td><td>长 prompt 起 batch 只有 0.94–1.02x；64K/256K 档聚合反而降</td></tr><tr><th>上下文</th><td><strong><code>--max-context 1048576</code>（单流 1M）</strong></td><td>1M 冷启 TTFT 220.877 s、prefill 4694.0、decode 162.5、接受率 70.98%、零 WARNING</td></tr><tr><th>投机</th><td><strong><code>--spec 3</code></strong>（<code>--suffix-draft</code> 默认 3 保持，窗口 up to 5）</td><td>等宽阶梯 M3 最优；<code>--spec 4</code> 未跑完，不作升级依据</td></tr><tr><th>驻留</th><td><strong><code>--kv-resident 49152</code></strong>（低于 <code>kVerifyPolicyT</code> 推出的硬下限 32832 会被自抬）</td><td>终局拍板四项指纹全过；<code>--kv-resident 20480</code> 会被抬到 32832 并挤掉 13 个专家 → 出现两条 WARNING</td></tr><tr><th>专家</th><td><strong><code>--expert-cache 10240</code> = 16.25 GiB</strong></td><td>缺 373/10240（3.6%）时日志仍报 <code>expert cache hit rate 100.0%</code>，冷专家可让、热专家不能让</td></tr><tr><th>视觉</th><td><strong><code>--vision gpu</code>（占 951 MiB）</strong></td><td>挪到 CPU 不掉速、返还 951 MiB，但生产要保功能，作为"腾显存的第一颗螺丝"备用</td></tr><tr><th>其它</th><td><code>--pcie-frac 0</code>、<code>--vram-reserve-mib 640</code>（日志自认 512 是测过的口径）、<code>--ple-io mmap</code>（VmLck 仅 16.25 GiB）、<code>--mtp mtp-rt</code>、<code>--prefill 32768</code>、<code>--kv int8</code></td><td>生产真实 args 里<strong>没有</strong> <code>--schedule</code>；<code>strings</code> 审计确认二进制已支持 <code>fifo/throughput/balanced/chat/radiance</code></td></tr><tr><th>长档唯一有效杠杆</th><td><strong>前缀/会话缓存复用</strong>（256K TTFT 51.6 s → 1.4 s）</td><td>不是并发、不是 batch；prefill 与路数无关（恒定 5700–6200 tok/s）</td></tr><tr><th>未结案 ①</th><td>距社区同卡天花板还差的 <strong>22–30% 软件税</strong>，五层份额仍是推断</td><td>需 <code>STRATA_DECODE_TIMING=1</code>（安全）+ <code>STRATA_VERIFY_PROFILE=1</code>（会拖慢 decode，只用于一次性剖面）做逐层实测</td></tr><tr><th>未结案 ②</th><td><code>suffix=3</code> 生产口径下的等宽 spec 实测缺失</td><td>表10 的阶梯是 <code>--suffix-draft 0</code> 严格等宽台</td></tr><tr><th>未结案 ③</th><td>1M 会话缓存溢出落 SSD 的读回时长（作者只测到 300–500 MiB / 0.1–0.3 s，一份 1M 快照 12.87 GiB 线性推 <strong>2.6–7.7 s</strong>）</td><td><strong>推算未实测</strong>（<code>measured:false</code>）；预算 = min(每槽需要, 磁盘可用÷8)，/home 约 120 G → 预算 ≈15 GiB，几乎被一份快照吃满</td></tr></tbody></table></div>
+<blockquote class="src"><p><strong>出处</strong>：<code>memory\strata-8080-prod-deploy.md</code>（终局拍板与现场固定项）、<code>memory\strata-rdna3-concurrency.md</code>、表1–表4 的实测目录。</p>
+<p><strong>这张表说明了什么（一句话判决）</strong>：<strong>并发在本机不更快，是因为这块卡的 decode 早已把可用的算力和带宽吃满（活动窗利用率 0.999、每窗路由 0% 外读），多开一路只是把同一份算力对半劈并让 TTFT 严格等差地翻倍；batch 唯一稳的收益是把每窗 1.72 ms 的 emit 摊到更多行（1.28x），而 1M + 全专家 + 共享池在显存上结构互斥 —— 所以生产停在"单流 1M + <code>--spec 3</code>"，长档靠前缀复用而不是靠并发。</strong></p></blockquote>
+<hr>
+<h6>表16 · 已推翻的结论（保留原数，标注作废原因）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>原结论</th><th>状态</th><th>纠正后的事实</th><th>出处</th></tr></thead><tbody><tr><td>"B2 长槽流式导致 decode 只有 17 tok/s → 槽流式判死"</td><td><strong>作废</strong></td><td>该臂当时<strong>手工把专家从 10240 减到 9784（−280 个）</strong>，17.4/17.5/16.6/18.6 那几路是<strong>被挤到 CPU 路由</strong>的结果，不是槽流式的代价。引擎有"不减专家 + 槽流式"的协商路径（<strong>exit 75</strong> + <code>batch_stream=</code> / <code>STRATA_MS_SLOT_RESIDENT</code>），只是本机单卡分支不读那个 env</td><td><code>2026-12-30_Strata并发判决\</code> B2 臂配置与日志；<code>strata-rdna3-concurrency.md:122</code> 的 12:45 源码改判</td></tr><tr><td>"每槽固定 851 MiB"</td><td><strong>作废（当常数用是错的）</strong></td><td><code>session_bytes()</code> 的线性项来自 <code>qsa_state_bytes</code>，512K 槽才撑出 851；真常数 ≈73 MiB，斜率 ≈1550 B/格 → 32K=453 MiB</td><td><code>strata-8080-prod-deploy.md</code>（每槽字节公式修正一节）</td></tr><tr><td>"<code>--kv-resident</code> 最小 20480"</td><td><strong>作废</strong></td><td><code>qsa_kv_resident_min()</code> = <strong>32832</strong> = max(20480, 16 × ceil(2051÷4)×4)，写 20480 会被引擎自抬到 32832</td><td><code>src/core/layer.cpp:1256</code>；<code>final_solo_1m_summary.json</code> 现场印证（并因此掉了 13 个专家 + free 424 破红线）</td></tr><tr><th>"并发槽的 KV 是整段驻留的（本机装得下所以没协商）"</th><td><strong>作废</strong></td><td>并发槽<strong>本来就是流式 KV</strong>（与单路共用 <code>--kv-resident</code>）：L2S 日志同样打 <code>KV streaming: 32832 of 1048576 cells … 10.31 GiB of pinned RAM</code>；READY 时锁页从 12.35 GiB 涨到 18.02 GiB（≈ 2 × 2.58 GiB）；请求期 92.85% 命中、874.5 MiB 从 RAM 读</td><td>同上（12:45 改判）</td></tr><tr><th>"<code>STRATA_MS_SLOT_RESIDENT</code> 没送到 / 条件没触发"</th><td><strong>作废</strong></td><td>准确说法是"<strong>这条路径上没有这个阀</strong>"：<code>--batch</code> 在 <code>generate.cpp</code> 有两条分支，只有多卡 TP / 共享池分支（<code>:7553</code>）读该 env；单卡普通分支（<code>:7742</code>）根本不读，槽直接沿用全局 <code>--kv-resident</code></td><td><code>strata-rdna3-concurrency.md:122</code></td></tr><tr><th>"开 batch 就有 batch-mtp 加成"</th><td><strong>作废</strong></td><td><code>--batch-mtp</code> 在 <code>--batch &lt; 2</code> 时被<strong>静默关闭</strong>（<code>:7354</code> 还把 <code>g_ms_on_cache</code> 关掉 → 开 batch-mtp 就没有"借专家缓存头寸"这条路）</td><td>六臂台 A1 臂日志 + 源码</td></tr><tr><td>"内存审计只落 50 条 → 审计丢了一半"</td><td><strong>作废</strong></td><td>50 是读取接口的默认 limit/分页产物；取回口径（<code>limit=200</code>）下内存 98 = 磁盘 98 = 派发 98，<strong>零丢失</strong></td><td><code>io-scheduler.json</code> 的 <code>voided_or_caveat</code>；<code>status_final.json</code> <code>audit.maxEvents=200</code></td></tr><tr><td>"未校正的 tool 覆盖率 0.9553 说明有 4.5% 空档"</td><td><strong>以校正口径为准</strong></td><td>两侧时钟有 8085.69 ms 固定偏差，校正后 64.81 s 的 tool 并集被 64.80 s 空闲窗覆盖 = <strong>0.9998</strong>；两个口径并列保留、可追溯</td><td><code>analysis.json</code> / <code>io-scheduler.json</code></td></tr><tr><td>"<code>--vram-reserve-mib 640→512</code> 是安全白捡 128 MiB"</td><td><strong>保留但有风险标注</strong></td><td>日志自认 512 是测过的口径，但 #2065 的红线正是 &lt;512 MiB 会换页 → 列为备用螺丝，不作为默认改动</td><td><code>strata-8080-prod-deploy.md</code></td></tr><tr><td>"作者表 N=2 聚合 1.54x 可以复现"</td><td><strong>不适用于本机</strong></td><td>作者表来自 <code>docs/BATCHING.md</code>（24 GB 段口径，且 16 路并发那条是 <strong>2× XTX TP</strong>：<code>--batch 16 --batch-context 262144 --batch-draft</code>）；本机单卡实测 N=2 在 decode 主导短 prompt 才有 1.09–1.37x，长 prompt 0.94–1.02。<strong>外部数字不与本机相除</strong></td><td><code>docs/BATCHING.md:153-155</code>、<code>docs/rdna3/QWEN4.md:305-311</code></td></tr><tr><td>"升级 <code>3c255bd7</code> 能腾出第 3 路"</td><td><strong>作废</strong></td><td>只省 60 MiB（free 2174 → 2114），而每路要 541 MiB → <strong>升级腾不出第 3 路</strong></td><td><code>strata-rdna3-concurrency.md</code></td></tr></tbody></table></div>
+<blockquote><p><strong>这张表说明了什么</strong>：本批账本里"死得最惨"的三条结论（槽流式判死、851 MiB 常数、并发槽整段驻留）都不是被新数据推翻，而是<strong>被配置混入项和源码分支复核推翻</strong>——发布站点应当保留这些作废记录，因为它们同时解释了"为什么当时看起来像那样"。</p></blockquote>
+</section>
+
+<section id="pitfalls">
+<h2>七、走过的坑</h2>
+<p>下面每一条都来自这台机器上真实付过的学费，按「现象 → 根因 → 修法 → 教训」写。编号沿用原始台账（A 部署权限 / B 引擎参数与显存 / C 测量方法与判读 / D 跨平台与运维 / E 作废更正），跳掉的编号是与本站范围无关的包管理与鉴权话题。<b>E 组请务必读完</b>——公开文档最容易犯的错就是把当时的误判当定论抄下去。实物配置见 <a href="#configs">第九节</a>。</p>
+<p>一台机器、两个服务、一块 24 GB 显卡，从零到能日用，真正花时间的是下面这些。每条按「现象 → 根因 → 修法 → 教训」写。最后有一节专门列<strong>已经被推翻但曾经当成结论写出去过</strong>的判断——公开文档里最容易犯的错就是把当时的误判当定论抄下去。</p>
+<p>涉及实物配置请看 <a href="configs/"><code>configs/</code></a>。</p>
+<h3>A. 部署、权限与安装</h3>
+<h4>A2. 手工 <code>setsid nohup</code> 起的服务，SSH 会话一回收就死</h4>
+<ul><li><strong>现象</strong>：代理用 <code>setsid nohup node server.js &amp;</code> 起得好好的，过一阵发现进程没了，日志末尾也没有退出原因。</li><li><strong>根因</strong>：非交互 SSH 里起的进程会被归进 <code>session-&lt;n&gt;.scope</code>。<code>setsid</code> 只是脱离控制终端，<strong>不脱离 systemd 的 session cgroup</strong>；SSH 会话销毁时 systemd 按 cgroup 清理，进程被连带带走。</li><li><strong>修法</strong>：交给 systemd 单元托管（<code>fairshare-ai.service</code>，<code>WantedBy=multi-user.target</code> + <code>enabled</code>）。远程后台启动的正确写法另见 D3。</li><li><strong>教训</strong>：<strong>「脱离终端」和「脱离会话」是两个层次</strong>。要么用 systemd（<code>systemctl</code> / <code>systemd-run --scope</code> / <code>--transient</code>），要么显式挪 cgroup；<code>nohup</code>+<code>setsid</code> 只适合本地交互终端里临时跑个东西。</li></ul>
+<h4>A3. <code>Restart=on-failure</code> 对一个「优雅退出」的服务等于没有</h4>
+<ul><li><strong>现象</strong>：单元里写了 <code>Restart=on-failure</code>，测试时把进程停掉，期待 systemd 拉起来——结果服务静静停在 <code>inactive</code>，<code>auto-restart</code> 一次都没发生。</li><li><strong>根因</strong>：<code>server.js</code>/<code>cli.js</code> 收到 SIGTERM 是<strong>优雅关闭并以 exit code 0 结束</strong>的。<code>on-failure</code> 只在非零退出/被信号杀/超时时才重启，exit 0 被判定为「正常结束」。</li><li><strong>修法</strong>：用 <code>Restart=always</code> + <code>RestartSec=3</code>。人工停服靠 <code>systemctl stop</code>（systemd 对显式 stop 不会自动重启，语义仍然清晰），崩溃由 <code>always</code> 兜住。仓库模板 <code>/srv/llm/aifs/deploy/fairshare-ai.service</code> 的注释里写明了这个理由，别在下游被简化掉。</li><li><strong>教训</strong>：<strong><code>Restart=</code> 的判定口径是退出码，不是「进程是不是不该死」</strong>。写服务单元前先确认自家代码的信号处理把 exit code 落成什么。</li></ul>
+<h4>A4. <code>data/proxy.pid</code> 是陈旧的，谁信谁错</h4>
+<ul><li><strong>现象</strong>：脚本或人以 <code>data/proxy.pid</code> 为准去判断代理在不在跑 / 去发信号，结果要么对着一个已不存在的 PID 空转，要么（更糟）那个 PID 已被别的进程复用。</li><li><strong>根因</strong>：这个 pid 文件<strong>只有 <code>scripts/remote-setup.sh</code> 会写</strong>（<code>echo $! &gt; data/proxy.pid</code>）。经 systemd 托管之后，进程由 systemd 起，谁也不更新这个文件。真机现状（本次取证）：文件里还是上一次手工启动留下的那个 PID，而 8080 的实际监听者早已是 systemd 新起的另一个 PID——<strong>错了整整一个世代</strong>（PID 数值本身会随每次重启变化，所以这里不写具体数字，<code>configs/port-topology-cheatsheet.txt</code> 里也用 <code>&lt;PID&gt;</code> 代替）。</li><li><strong>修法</strong>：<strong>别信 pid 文件，用 <code>ss -ltnp</code> 按端口反查</strong>（拿到 PID 后再 <code>tr '\0' ' ' &lt; /proc/&lt;pid&gt;/cmdline</code> 核对身份，见 A5）。或者直接 <code>systemctl show fairshare-ai.service -p MainPID</code>。要么就把 pid 文件机制废掉，避免留半成品。</li><li><strong>教训</strong>：<strong>任何手工维护的状态文件都会腐烂</strong>，而且腐烂后仍然「看起来可信」。要么由 systemd 这类单一事实来源托管（PID/状态用 <code>systemctl show</code> 查），要么每次启动都强制重写并在读取时校验进程身份。同理：Strata 侧的 <code>server.pid</code> 记的是<strong>外壳 bash</strong> 而不是引擎本体，别把它当成引擎 PID。</li></ul>
+<h4>A5. <code>/proc/&lt;pid&gt;/cmdline</code> 是 NUL 分隔的</h4>
+<ul><li><strong>现象</strong>：<code>grep 'serve.server' /proc/&lt;pid&gt;/cmdline</code> 一条都不命中，或者 grep 把整个文件当成一行二进制并拒绝输出可读结果，于是误判「这个 PID 不是引擎」。</li><li><strong>根因</strong>：内核在 cmdline 里用 <code>\0</code> 分隔 argv，整段没有换行。grep 的「行」语义和 <code>-a</code> 之外的二进制探测都在这里失效。</li><li><strong>修法</strong>：先转空格再匹配：<code>tr '\0' ' ' &lt; /proc/&lt;pid&gt;/cmdline | grep -q "serve.server"</code>。</li><li><strong>教训</strong>：<strong>发信号之前核对进程身份这一步不能省</strong>，而核对方式必须匹配数据格式。这台机器上「按精确 PID 杀之前先看 cmdline」是硬规定（原因见 B1），如果核对手段本身是坏的，这条规定就是空转。</li></ul>
+<h4>A6. 推理模型的 <code>content: null</code> 不是代理的锅</h4>
+<ul><li><strong>现象</strong>：客户端拿到 <code>200</code>，但 <code>choices[0].message.content</code> 是 <code>null</code>，<code>finish_reason</code> 是 <code>length</code>。第一反应是「代理转发把正文吞了」，差点去改转发逻辑。</li><li><strong>根因</strong>：这是推理模型，token 额度先被 <code>reasoning_content</code> 消耗。<code>max_tokens</code> 给得小（比如 64）时，512 个 token 的额度可以<strong>全部落在思考里</strong>，正文自然为空。代理只是原样透传。</li><li><strong>修法</strong>：把 <code>max_tokens</code> 给够（测试至少 1024，生产口径 131072 级别）。判读时把「首个非空输出 token（<strong>含 <code>reasoning_content</code></strong>）」当成 TTFT 口径，并且区分「只回 role 的首 chunk」——那个约 2 ms 的首 chunk 不是首字。</li><li><strong>教训</strong>：<strong>先证伪自己那层，再怀疑别人那层</strong>：把代理摘掉、直连 <code>127.0.0.1:8081</code> 发同一个请求，如果引擎也回 <code>null</code>，就不是转发问题。反过来，测 TTFT/吞吐时也必须写清口径，否则「空正文」和「超时」会被混算成同一类故障。</li></ul>
+<h3>B. 引擎参数、显存与内存</h3>
+<h4>B1. 8080 的外壳 bash 和 8460 面板同属一个进程组 —— 严禁组信号杀</h4>
+<ul><li><strong>现象</strong>：用 <code>kill -TERM -- -$(cat server.pid)</code> 想干净停掉模型服务，结果模型停了，<strong>8460 面板也一起没了</strong>。</li><li><strong>根因</strong>：<code>server.pid</code> 里是 <code>serve.server</code> 的<strong>外壳 bash</strong>，它的 PGID 与面板 node 进程相同（实测 PGID 650773）。<code>kill -- -PGID</code> / <code>os.killpg</code> / <code>pkill -f</code> / <code>killall</code> 都会命中整组。更麻烦的是引擎自己的控制脚本 <code>strata-ctl.sh</code> 里就有一条「单 PID 停不掉就升级成 <code>kill -TERM -- -$pid</code> → <code>kill -KILL -- -$pid</code>」的兜底分支——一旦走进那条分支就会出事。</li><li><strong>修法</strong>：只按<strong>精确单 PID</strong>发信号，且发之前核对 <code>/proc/&lt;pid&gt;/</code> 的 starttime + cmdline（配合 A5），并把面板及其子孙 PID 列入禁用名单。日常停服直接走面板 API：<code>POST http://127.0.0.1:8460/api/strata-ctl/action</code>，body <code>{"action":"stop"}</code> 或 <code>{"action":"restart","variant":"orig","aux":"none"}</code>（本机 localhost 免鉴权，且 restart 不动 8460 的 PID）。</li><li><strong>教训</strong>：<strong>「按名字/按组清理」在有共享祖先的进程树里就是随机爆破</strong>。同类事故在这台机器上出现过两次（一次误杀面板、一次把面板拉起引擎的 scope 链路和 SSH session scope 混起来），所以这条从建议升级成了红线。</li></ul>
+<h4>B2. <code>--mmap-experts</code> 是个伪装成省显存开关的性能炸弹</h4>
+<ul><li><strong>现象</strong>：显存只剩 698 MiB，看到 <code>--mmap-experts</code> 号称能省约 2 GiB，加上后确实起来了——但 decode 明显变慢，prefill 掉到 4.5–5.3K tok/s，日志里 <code>R4 hit path ON</code> 和 <code>token graph hit path</code> 两行<strong>消失了</strong>，取而代之的是 <code>files ... 20 万 MB read</code>、<code>decode waited ~986 ms in ~4102 fetches</code>。</li><li><strong>根因</strong>：这个开关让专家池<strong>退出</strong> <code>ArenaExpertSource</code>（16.3 GiB 锁页专家池），退回 <code>FileExpertSource</code>（映射 GGUF 分片）。退出 arena 就等于退出「全专家在显存、图内直算」这条路，每次路由要跨文件层搬权重。顺带它还把 <code>expert cache auto</code> 的结果带歪（只给 10,026/10240，缺 214 个在 CPU 路由）。</li><li><strong>修法</strong>：<strong>不要用</strong>。默认 arena 模式下才是我们要的形态。另外别把「<code>decode expert cache hit rate</code> 这行没打」当成没命中——在 <code>req_look=0</code> 的全专家图内直算形态下不打这行是<strong>正常且最好的</strong>，真正该看的是 <code>R4 hit path ON</code> / <code>token graph hit path</code> 两行在不在。</li><li><strong>教训</strong>：<strong>「省显存」的开关先问它省的是哪一层</strong>。以及：验收要看<strong>引擎自己声明形态的日志行</strong>，不是看进程活着、数字变小了。这条同时废掉了早期一句错误的推论——「全专家在显存就不用内存专家」，它在 mmap 形态下不成立。</li></ul>
+<h4>B3. <code>STRATA_MS_SLOT_RESIDENT</code> 在单卡 <code>--batch</code> 分支根本不读（曾据此误判架构）</h4>
+<ul><li><strong>现象</strong>：并发臂的槽位 KV 表现和「按 <code>STRATA_MS_SLOT_RESIDENT</code> 调驻留」的预期完全不符，于是得出结论：「并发槽不是流式 KV」。</li><li><strong>根因</strong>：这个环境变量是 <strong>TP / 共享 KV 池分支专属的阀门</strong>。单卡 <code>--batch</code> 走的是另一条代码分支，<strong>只认全局 <code>--kv-resident</code></strong>，压根不看它。所以「调了没反应」不是机制不存在，是<strong>改的东西不在执行的分支上</strong>。</li><li><strong>修法</strong>：单卡场景要谈槽位驻留，只有 <code>--kv-resident</code> / <code>--batch-context</code> 这一组全局参数可用。实测并发槽<strong>本来就是流式 KV</strong>：加并发后 <code>host memory lock</code> 从 12.35 GiB 涨到 18.02 GiB，正是完整 K/V 落在锁页主机内存的证据。</li><li><strong>教训</strong>：<strong>「开关没生效」必须定位到实际执行的分支，不能用运行条件猜</strong>。同一个变量名在 TP 分支和单卡分支里的地位可以完全不同。判读同理：<code>STRATA_KV_POOL=1</code> 在这台单卡机上被<strong>静默忽略</strong>（它硬绑双卡 TP），静默忽略不等于生效。</li></ul>
+<h4>B4. <code>exit 75</code> 和 <code>exit 78</code> 是引擎的协商信号，不是崩溃</h4>
+<ul><li><strong>现象</strong>：按「不减专家 + 槽流式」启动，进程直接退出，第一反应是引擎炸了，准备回滚配置。</li><li><strong>根因</strong>：引擎有自检：当它判定流式并发不如排队（或驻留协商不满足）时，<strong>主动拒启</strong>并给出协商性退出码（75 / 78 一类），把「要不要强行开」的决定权交回给人（<code>force_parallel: true</code> 才能覆盖）。</li><li><strong>修法</strong>：把它读成一条<strong>建议</strong>：说明这套容量账下并发确实不划算。要实验就明确加 <code>force_parallel: true</code> 并接受引擎给的警告口径。</li><li><strong>教训</strong>：<strong>非零退出先读日志里引擎自己怎么说</strong>，别把「设计好的拒启」归到「稳定性差」。这条也直接关系到 E2 那个作废判决。</li></ul>
+<h4>B5. 1M×2 并发把整机推进 swap，驱动暂停 GPU 220 秒</h4>
+<ul><li><strong>现象</strong>：把上下文设成 1M、并发 2 路，模型加载 5 分钟 READY，看起来一切正常。真实流量一来——单请求约 72 tok/s，读入掉到 <strong>623 tok/s</strong>，31 万 token 的请求 284 秒超时后重试叠加重读，用户报「模型没法用」。</li><li><strong>根因</strong>：1M 会话的 pinned KV 是<strong>按上限一次性锁死</strong>的（一份 10.31 GiB），两路 1M 就 20+ GiB，加上专家 arena 16.25 GiB 和 PLE 锁页，64 GB 内存直接见底、动用 5.5 GiB swap，Strata 主进程被换出 3.6 GiB。引擎日志原话：<code>the graphics driver paused the GPU for 220861 ms during this request while Linux moved memory the GPU uses</code>。</li><li><strong>修法</strong>：回退到 512K×2 全专家（专家 10240/10240、显存 23.8/24、内存 available 23.8 GiB、零 swap），同步把客户端 <code>contextWindow</code> 改回 524288。<strong>结论：这台机器上 1M 只能配 1 路。</strong> 后来为防 OOM killer 补了 <code>/swapfile2</code> 32 GB，那是保险，不是方案。</li><li><strong>教训</strong>：<strong>容量账要在部署前算，不是靠用户报「没法用」来发现</strong>。以及：GPU 被内核/驱动暂停是一种<strong>看起来像模型变慢</strong>的故障，唯一线索在引擎日志和 <code>dmesg</code> 里，不在任何客户端指标上。</li></ul>
+<h4>B6. 「视觉卸载能腾 951 MiB」这条在去审查线上无钱可扣</h4>
+<ul><li><strong>现象</strong>：按审查版的账本推算「把视觉塔挪到 CPU 就还 951 MiB 显存」，在 AD 线上执行后 free 一点没涨，一度怀疑卸载失效。</li><li><strong>根因</strong>：AD 线<strong>视觉本来就在 CPU</strong>（<code>vision.gpu: false</code>，日志 <code>strata-vision ... loaded on the CPU, 8 threads</code>；<code>rocm-smi --showpids</code> 只有 <code>strata-host</code> 一个进程占显存）。根本没占，谈不上归还——不是「卸了没返还」。</li><li><strong>修法</strong>：做显存腾挪预算前，先读<strong>这条线自己的启动日志</strong>确认每一项现在住在哪儿。同理 AD 线还有个反向坑：<code>--ple-io mmap</code> 那套只写进了 <code>qwen4.json</code>，AD 模板没写，于是它按「空闲 RAM 够」自动转 <code>ram</code>，<strong>14.3 GiB 直接锁死不可回收</strong>。</li><li><strong>教训</strong>：<strong>同一个参数在两条 pack / 两条配置线上含义可以不同</strong>（专家槽单价 1.625 vs 1.734 MiB 也是同一类）。跨配置复用账本必须逐项重算，别搬结论。</li></ul>
+<h4>B7. 每槽 851 MiB 不是常数</h4>
+<ul><li><strong>现象</strong>：用「每槽固定 851 MiB + ring」推算最多能开几路并发，算出来的上限和实测对不上。</li><li><strong>根因</strong>：<code>session_bytes()</code> 里随槽长线性涨的项不少（page table、索引器池键、RoPE 表、<code>qsa_buffers_bytes</code>），q4_lite 几何下斜率约 <strong>1550 B/格</strong>，真常数只有约 73 MiB。那个「851」是<strong>拿 512K 槽上下文撑出来的值</strong>（73 + 524288 × 1550 ≈ 851），不是每槽固定成本。</li><li><strong>修法</strong>：按槽长重算：每槽 32K ≈ 453 MiB、512K ≈ 1181 MiB、1M ≈ 1956 MiB（原版线口径）；pinned 另算，<code>cells × 10560 B</code>；<code>--batch-mtp</code> 再 +约 33 MiB。</li><li><strong>教训</strong>：<strong>「实测单价」要标它是在哪个自变量取值上测的</strong>。把某一点上的总量当常数外推，是容量规划最典型的错法。</li></ul>
+<h3>C. 测量方法与判读</h3>
+<h4>C1. SSE chunk 数 ≠ token 数，用它算 decode 会假低 30%</h4>
+<ul><li><strong>现象</strong>：流式统计「200 个 token 只有 14 个 content chunk」，按 chunk 间隔算出 188 tok/s，与引擎自报的 260 差了近 40%，一度以为被代理拖慢。</li><li><strong>根因</strong>：投机解码（MTP）一次步长可吐多个 token，它们<strong>打包在同一个 SSE chunk 里</strong>。chunk 数受网络分帧和批吐策略影响，和 token 数没有固定比。</li><li><strong>修法</strong>：用 <strong>prefill 隔离法</strong>：同一 prompt 先发一次 <code>max_tokens=1</code> 拿 prefill 墙钟基线，再跑目标长度，<code>decode = (completion_tokens − 1) ÷ (wall − prefill_wall)</code>。同时留引擎自报的 <code>predicted_per_second</code> 做交叉验证，两个口径不一致时都写出来。注意 <code>max_tokens</code> 小的档位会被固定开销摊不平（实测 64 档只有 193.8，256 以上才稳在 258–261）。</li><li><strong>教训</strong>：<strong>任何「用客户端可观测事件数换算服务端量」的做法都要先验证换算系数为 1</strong>。投机解码、批量 flush、SSE 分帧都会让它不等于 1。</li></ul>
+<h4>C2. 判死一个机制之前，先确认那一臂没有第二个改动</h4>
+<ul><li><strong>现象（已作废的判决）</strong>：长槽并发臂跑出 17 tok/s，据此写下「长槽自 streaming 直接判死」。</li><li><strong>根因</strong>：那臂之所以只有 17 tok/s，是因为我当时<strong>手工</strong>把 <code>--expert-cache</code> 从 10240 改成 9860 去腾显存，日志里 <code>routed entries per window: CPU 32.3%</code> / <code>CPU 42.1%</code> 才是元凶——<strong>是 CPU 路由在拖，不是槽流式 KV 在拖</strong>。「不减专家 + 槽流式」这条引擎自己支持的路，一次都没真正跑过。</li><li><strong>修法</strong>：作废该判决，重跑单臂（全专家 10240 + <code>--batch 2 --batch-context 262144 --batch-mtp</code> + <code>kv-resident 32832</code>）：256K/2 路每路解码 211.5/212.9 tok/s（与纯解码段口径 238/321 差值来自并发互相等待）。结论改写为：<strong>长上下文塌的是聚合吞吐（瓶颈=串行 prefill），不是解码速度。</strong></li><li><strong>教训</strong>：<strong>一次实验只动一个变量</strong>——这是老规矩，但在「顺手减点东西腾显存」时最容易破。任何「机制 X 被判死」的结论，先检查那一臂的配置里是不是还藏着改动 Y。</li></ul>
+<h4>C3. 面板首页的 queued/inflight 是 10 秒前的世界</h4>
+<ul><li><strong>现象</strong>：明明只发了 1 个请求，面板显示 <code>queued=2 / inflight=0</code>；或者请求已经结束几秒了卡片还在转。据此判断「调度器没换手」会完全错。</li><li><strong>根因</strong>：面板 <code>/api/status</code> 的这些字段来自 <strong>probe 缓存</strong>（<code>server-panel/server/core/registry.js</code> 里 <code>POLL_MS = 10000</code>，每 10 秒统一 probe 一次所有模块）。</li><li><strong>修法</strong>：看实时值走<strong>即时 probe 路由</strong>：<code>GET /api/fairshare/state</code>，或直接打代理本体 <code>GET http://127.0.0.1:8080/__status</code>（兼容入口 <code>/__proxy/state</code>）。实时抓在飞/排队，历史看 <code>audit.ndjson</code> 的 <code>queueMs</code>。</li><li><strong>教训</strong>：<strong>面板/仪表盘的值要先问「它是推送的还是轮询的、周期多长」</strong>。用轮询缓存做时序判读（比如 TTFT 等差即串行证据）会得出完全相反的结论。同类坑：<code>/__status/audit</code> 默认只回最近 50 条（上限 200，内存环容量 500），不带参数看到的「缺失」不是丢数据。</li></ul>
+<h4>C5. 跨机时间戳相减前先校时钟</h4>
+<ul><li><strong>现象</strong>：分析真实 agent 负载的工具区间时，出现大量「同一个 worker 自己的区间自重叠」，物理上不可能。</li><li><strong>根因</strong>：本机 Windows 时钟比服务器 Linux <strong>慢约 8.09 秒</strong>（实测 <code>linux − win ≈ +8085.69 ms</code>）。客户端侧日志用 Windows 时间戳、服务端记录层用 Linux 时间戳，直接相减就等于把整段区间提前 8 秒。</li><li><strong>修法</strong>：用服务端 JSON 响应里的 <code>ts</code>（毫秒）对同一次请求往返的中点来估时差（误差 ±0.5 ms，比 SSH 打 <code>date</code> 的 ~200 ms RTT 准得多），校正后自重叠为 0。</li><li><strong>教训</strong>：<strong>跨机器拼时间线之前必须先测偏移</strong>，而且要挑一个精度够的测法。同一批数据里出现「物理上不可能的形状」，第一嫌疑通常是时间轴而不是行为本身。</li></ul>
+<h4>C6. 同一臂在两套输出口径下差 20%（报数必须写口径）</h4>
+<ul><li><strong>现象</strong>：同一份配置，一次报 236–242 tok/s，另一次报 270–300 tok/s，看起来像掉速。</li><li><strong>根因</strong>：长输出口径（<code>max_tokens=1024</code> 之类）把固定开销和尾部长尾摊进去了，短输出验收口径没有。<strong>两套都对</strong>。</li><li><strong>修法</strong>：报数时写清输出口径（比如「261 tok/s，1024 token 输出口径」）；横向比较要钉住同口径 + 同窗口宽度；<strong>跨引擎版本比较一律用同版 solo 当分母</strong>（这台机器上生产二进制 stamp 是 <code>f37edc6a</code>，与 v2.0.2/v2.1.0 标签都不等价，跨版比值只能并列写、不能相除）。</li><li><strong>教训</strong>：<strong>性能数字离开口径就是噪音</strong>。同类：自适应/择优类方案先算「天花板」再决定做不做；随机解码类基准主报每题中位并对称剔长尾。</li></ul>
+<h3>D. 跨平台与日常运维</h3>
+<h4>D1. Windows Git Bash 里传中文/跑 Python 的两个坑</h4>
+<ul><li><strong>现象</strong>：本地脚本一跑就 <code>UnicodeEncodeError</code> 崩在半程（表头有中文或 <code>−</code> U+2212）；或者 <code>PYTHONUTF8=1 python3 x.py</code> <strong>直接 exit 49 且一个字都不输出</strong>，脚本本身在别的调用方式下能跑。跨 SSH 传中文参数时服务端收到的是 GBK 乱码。</li><li><strong>根因</strong>：本机默认 stdout 是 GBK；而且 <code>python3</code> 是 WindowsApps 的<strong>占位 stub</strong>（<code>command -v</code> 查得到，实际不可用）。Git Bash 传给 <code>ssh</code> 的字符串按本地码页走。</li><li><strong>修法</strong>：<strong>本机一律用 <code>python</code></strong>（3.12 可用），远端 Linux 才用 <code>python3</code>；跑脚本统一加 <code>PYTHONUTF8=1 PYTHONIOENCODING=utf-8</code>；<strong>远端探针写成 <code>.py</code> 文件、用 <code>ssh host python3 /path/probe.py</code> 调用</strong>，彻底避免 <code>ssh 'python3 -c "...\"..."'</code> 这种引号嵌套（单引号里 <code>\"</code> 是字面反斜杠，会炸语法）；长跑脚本<strong>不要接 <code>| tail</code></strong>（会把输出缓冲住），直接写 <code>.log</code> 文件再读。另：Git Bash 的 <code>/tmp</code> 不映射，<code>curl -o /tmp/x</code> 会静默失败，用 <code>$LOCALAPPDATA</code> 下的临时目录。</li><li><strong>教训</strong>：<strong>跨 shell 的边界都是码页边界</strong>：本地码页、SSH 传输、远端 locale、Python 的 stdout 编码是四个独立的关口，任一没设都会把中文变成乱码或空输出。空输出比报错更难查，因为它看起来像「跑成功了」。</li></ul>
+<h4>D3. 远程后台启动会把 SSH 挂到超时</h4>
+<ul><li><strong>现象</strong>：<code>ssh ubuntu "cd X &amp;&amp; setsid nohup python ... &gt;log 2&gt;&amp;1 &lt;/dev/null &amp;"</code> 卡住 120 秒不返回，被强制转后台；远端脚本其实正常跑起来了。</li><li><strong>根因</strong>：<code>cd &amp;&amp; python</code> 被整组放进后台子 shell，<strong>子 shell 自己的 stdout/stderr 还接在 SSH 管道上</strong>，SSH 就等不到 EOF。</li><li><strong>修法</strong>：把重定向套在整个子 shell 外面，或用 heredoc 喂脚本：<code>ssh ubuntu 'bash -s' &lt;&lt;'EOF'</code> + <code>( cd ... &amp;&amp; exec setsid python ... ) &gt;log 2&gt;&amp;1 &lt;/dev/null &amp;</code>。</li><li><strong>教训</strong>：<strong>判断「挂住」的原因要看文件描述符的继承链</strong>，不是看进程有没有后台化。</li></ul>
+<h4>D4. <code>/tmp</code> 里的备份不算备份</h4>
+<ul><li><strong>现象</strong>：高风险改动前把 6 个配置文件备份到了 <code>/tmp/fai-swap-20261230/backup/</code>（权限 0600）。写文档时才意识到：<strong>机器一旦重启，这些备份和「出问题就恢复备份」的方案一起消失</strong>。截至本次取证它们还在（机器没重启），但那是运气不是设计。</li><li><strong>根因</strong>：Ubuntu 的 <code>/tmp</code> 由 systemd-tmpfiles / 启动清理管；而且 <code>tmpfs</code> 型 <code>/tmp</code> 掉电即失。引擎侧也有对应约束：<code>STRATA_CONVERSATION_SSD</code> 的默认目录是 <code>$XDG_CACHE_HOME/strata</code> 或 <code>~/.cache/strata</code>，且它对 tmpfs 有 <code>is_ram_fs</code> 拒绝——同一条道理。</li><li><strong>修法</strong>：备份写进持久盘（例如项目目录下的带日期子目录），并把「备份路径」写进变更说明。同类：新加的 <code>/srv/llm/aifs-rollback-v0.1/</code>（0700）就是落在盘上的正确做法。</li><li><strong>教训</strong>：<strong>备份的有效性由它的生命周期匹配度决定</strong>：要能挡住「重启后才发现改坏了」，就不能放在重启即清的地方。<strong>备份同样不能进版本库。</strong></li></ul>
+<h4>D5. 面板/配置的持久化要写进「模板」而不是「生成物」</h4>
+<ul><li><strong>现象</strong>：在面板里改好参数、看起来生效了，隔天用户点了一下「应用」，改动凭空消失。</li><li><strong>根因</strong>：面板的 <code>apply</code> 走 <code>buildComboConfigFile()</code>，从「版本模板 + 资源画像」重新生成 <code>panel-cfg/&lt;variant&gt;-&lt;profile&gt;.json</code>。<strong>生成物每次都会被重建</strong>；而画像只 patch 固定 8 项（vramReserveMib / maxContext / kvResident / convSlots / convCacheMib / prefill / spec / specMinP），其它参数（<code>--expert-cache</code>、<code>--ple-io</code>、<code>--conversation-cache-min-free-mib</code>、<code>env</code>、<code>vision</code>）<strong>唯一来源是模板</strong>。</li><li><strong>修法</strong>：持久修改写进<strong>两个模板</strong> <code>qwen4.json</code> 与 <code>qwen4-ad.json</code>（端口/主机这类不被画像覆盖的项尤其如此）。验证方式：与改前备份做掩码 diff，差异应当恰好等于你预期的那几行。顺带一条 mtime 常识：面板 <code>config.json</code> 和代理的若干分区是<strong>热加载</strong>的，改完不需要重启面板；引擎参数改完必须走 apply。</li><li><strong>教训</strong>：<strong>分清「人写的配置」和「机器生成的配置」</strong>，只在前者落盘。生成物是缓存，缓存随时会被丢弃。</li></ul>
+<h4>D6. 本地引擎经不起子智能体并发</h4>
+<ul><li><strong>现象</strong>：同时派 5 个子智能体打本地 Strata，引擎 <strong>SIGABRT</strong> 崩掉（47 GB resident + 4.4 GB swap）。</li><li><strong>根因</strong>：这套部署的调度上限本来就是 <code>concurrency=1</code>，5 个 agent 的长上下文请求把内存账顶穿（见 B5）。</li><li><strong>修法</strong>：<strong>并发控制在 3–4 个以内</strong>，长基准挑空闲窗口，或拆短。跑之前先看引擎日志有没有别的活会话在跑。</li><li><strong>教训</strong>：<strong>当这台机器同时是你的开发环境和被测系统时，它就是「活脑子」</strong>。停它/压它之前先确认当前会话是不是由它供脑，以及有没有别的客户端在跑长会话。</li></ul>
+<h4>D7. 接客户端时的两条假故障</h4>
+<ul><li><strong>现象</strong>：<code>strata connect deepseek-harness</code> 跑通了但外部 DSH 桌面端连不上；把模型写进 <code>modelConfigs.customModels</code> 完全不出现；改完配置 CLI 侧看不到变化。</li><li><strong>根因</strong>：① 那条 connect 只服务 Strata 自己内置的 harness，对第三方客户端无意义；desktop profile 被 Electron 独占，CLI <code>--dump-config</code> 会被拒；headless profile 的 credentials 服务被禁用，所以 <code>apiKeyEnv</code> 要靠环境变量解析。② 客户端侧模型条目必须放在 <code>providers</code> 下并带 <code>model</code> 字段，<code>modelConfigs.customModels</code>（BYOK 向导路线）在该账号不生效。③ 改完配置要重启对应的 remote-control 服务。</li><li><strong>教训</strong>：<strong>「接一个客户端」的正确顺序是先照抄一份已经在用的可用配置，再改模型名</strong>，而不是去挖引擎提供的连接向导。</li></ul><div class="voided"><h3>E. 作废 / 更正过的结论（写文档时务必核对这一节）</h3>
+<p>下面这些<strong>曾经被写成结论</strong>，后来被实测或源码推翻。<strong>别把它们当对的抄进站点。</strong></p>
+<div class="tscroll"><table class="data"><thead><tr><th>曾写的结论</th><th>状态</th><th>作废原因</th></tr></thead><tbody><tr><td>「显式 <code>--conversation-cache-mib 24576</code> 在新版本里会被压到约 15 GiB」</td><td><strong>作废（子智能体误报）</strong></td><td>引擎源码注释原话是 <strong>"An explicit value, 0 included, is never touched"</strong>；quarter 预算那一块逻辑整段在 <code>if (o.conversation_cache_mib &lt; 0)</code> 里，还要 <code>batch &gt; 0</code> 才会用。我们显式传了值，永不受影响。真机启动日志也是直接出现 <code>conversation_cache_mib=24576</code>。</td></tr><tr><td>「长槽自 streaming 会崩到 17 tok/s，这条路判死」</td><td><strong>作废（归因错误）</strong></td><td>见 C2：那一臂手工把 <code>--expert-cache</code> 10240 改成 9860，元凶是 CPU 路由（<code>routed entries: CPU 42.1%</code>），不是槽流式 KV。重跑后 256K/2 路每路解码 211.5/212.9 tok/s。</td></tr><tr><td>「<code>--batch</code> 下 <code>draft 0/0</code> 是 MTP 的 bug」</td><td><strong>作废（设计行为）</strong></td><td><code>docs/BATCHING.md</code> 原话：槽内请求默认<strong>不带 MTP 草稿</strong>（每窗口 1 token）；代码里 <code>nrow[a] = batch_mtp ? 2 : 1</code>。共存开关是 <code>--batch-mtp</code>（且 <code>--batch 1</code> 时它会被引擎<strong>静默关闭</strong>）。</td></tr><tr><td>「每槽固定成本 851 MiB」</td><td><strong>作废（不是常数）</strong></td><td>见 B7：斜率约 1550 B/格，851 是 512K 槽撑出来的值。</td></tr><tr><th>「全专家在显存就不需要内存专家副本」</th><td><strong>作废（仅非 mmap 成立）</strong></td><td>见 B2：<code>--mmap-experts</code> 下这条不适用，退出 arena 后每请求都要从文件层搬专家。</td></tr><tr><td>「关掉 <code>STRATA_PA_PAIR</code> 让 prefill 掉 12%」</td><td><strong>作废（误归因）</strong></td><td>那 12% 是同批实验里混进 <code>--mmap-experts</code> 的锅。实测影响约 2–5%，落在重复波动范围内，因此生产保留 <code>STRATA_PA_PAIR=0</code>（白省 320 MiB）。</td></tr><tr><td>「2 槽 32K 驻留 + 视觉 CPU 可以拿到 10240 全专家并余约 1.1 GiB」</td><td><strong>作废（估算错误）</strong></td><td>真机跑出来 <code>auto</code> 只给 10,026 专家，图捕获后 free 只剩 392–512 MiB（破 512 红线）。要真拿满并留 640 MiB，auto 前需要 ≥17.53 GiB，当时只有 16.54 GiB（差约 595 MiB）。</td></tr><tr><td>「视觉卸载能腾 951 MiB」（当作通用账）</td><td><strong>仅对审查版线成立</strong></td><td>见 B6：AD 线视觉本来就在 CPU，无钱可扣。</td></tr><tr><th>「服务器连不上 GitHub，必须 Windows 下 tar 包再 scp」</th><td><strong>作废</strong></td><td>2026-12-29 核实 <code>git ls-remote</code> 可直连。（同期一条仍然成立：<strong>HF 侧 API 返空，下模型包链路仍需逐源探测</strong>。）</td></tr><tr><td>「生产 8080 仍跑旧 JS 版 v0.1.0」</td><td><strong>已被 15:28 的切换覆盖</strong></td><td>现行：<code>fairshare-ai.service</code> 的 <code>ExecStart</code> 指 <code>/srv/llm/aifs/dist/cli.js</code>（v0.2.0），旧 JS 目录只留下在用的 <code>config.json</code>。本任务取证已逐字核对两份单元文件。</td></tr></tbody></table></div>
+<p><strong>还有一条方法论层面的更正</strong>：早期「容量表」里的多数格子是<strong>推算而非实测</strong>（比如 96K 余约 777 MiB、128K 破线）。任何容量表都必须显式标「推算未实测」，并在真机启动后拿 <code>expert_slots</code>、<code>vram_free_mib</code>、<code>host memory lock</code> 三行日志对账。把推算写进公开文档而不标注，是最容易被读者当成事实拿走的东西。</p></div>
+</section>
+<section id="redlines">
+<h2>八、红线（别踩）</h2>
+
+<p>这份清单不是风格建议，每一条背后都是一次真实事故或一次源码级核实。</p>
+
+<table>
+<thead><tr><th>严禁 / 必须</th><th>后果（实测到的）</th></tr></thead>
+<tbody>
+<tr>
+<td class="no">严禁 <code>--mmap-experts</code></td>
+<td>它让专家池<b>退出</b> <code>ArenaExpertSource</code>（16.3 GiB 锁页专家池）退回 <code>FileExpertSource</code>（映射 GGUF 分片）。日志里 <code>R4 hit path ON</code> / <code>token graph hit path</code> 两行直接消失，全专家图内直算这条路没了，每个请求走文件层搬专家：实测 <code>decode waited ~986 ms in ~4102 fetches</code>、<code>files … 20 万 MB read</code>，prefill 掉到 <b>4.5–5.3K tok/s</b>，还顺带把专家槽带歪成 10,026/10240（缺 214 个在 CPU 路由）。号称省约 2 GiB，是伪装成省显存开关的性能炸弹。</td>
+</tr>
+<tr>
+<td class="no">严禁 <code>STRATA_ARENA_ONFAULT=0</code></td>
+<td>ROCm 的专家 arena 走 HMM，<code>cudaHostRegister</code> 不锁物理页，靠 <code>mlock2(MLOCK_ONFAULT)</code> 防 kcompactd 内存碎片整理迁移页面。页面一旦被迁移，<b>KFD 驱动会驱逐全部 GPU 队列，卡 0.4–1.4 s</b>，长请求可能挂死（FTRACE 实测 <b>6286 次 invalidation</b>）。所以那 16.25 GiB 的 mlock 必须留着。</td>
+</tr>
+<tr>
+<td class="no">严禁 <code>ignore_eos</code> 出现在生产请求里</td>
+<td>它是引擎用 <code>logit_bias</code> 屏蔽 stop token 实现的「禁止提前停止」，只属于受控基准（配合随机 salt 让 <code>cache_n=0</code>）。生产流量必须自然停止，否则推理模型会一路把 <code>max_tokens</code> 烧在 <code>reasoning_content</code> 上。</td>
+</tr>
+<tr>
+<td class="no">严禁 <code>STRATA_VERIFY_PROFILE=1</code> 当测速手段</td>
+<td>它会拖慢解码，<b>只作机制对比、不作测速</b>。想拿逐项实测请另用 <code>STRATA_DECODE_TIMING=1</code>，本机这一项至今未跑（属未测清单）。</td>
+</tr>
+<tr>
+<td class="no">严禁按进程组杀（<code>kill -- -PGID</code> / <code>killpg</code> / <code>pkill</code> / <code>killall</code>）</td>
+<td>引擎的 <code>server.pid</code> 记的是 <code>serve.server</code> 的<b>外壳 bash</b>，它的 PGID 与 8460 面板的 node 曾同属一组（<code>PGID 650773</code>）——组信号会<b>连坐把面板一起打死</b>。同类事故这台机器出过两次，所以从建议升级成了红线。停服一律：精确单 PID（发信号前核对 <code>/proc/&lt;pid&gt;/</code> 的 starttime + cmdline，并记得 cmdline 是 NUL 分隔要先 <code>tr</code>），或走面板 <code>POST http://127.0.0.1:8460/api/strata-ctl/action</code>。</td>
+</tr>
+<tr>
+<td class="must">推理模型的 <code>max_tokens</code> 要给够</td>
+<td>给 &lt; 600 这种小值时，额度可以全部落在 <code>reasoning_content</code> 里，返回 <code>finish_reason: "length"</code> 且 <b><code>content</code> 为 <code>null</code></b>——看着像代理坏了，其实是思考吃满。测试至少 1024，生产口径 131072 级别。判读 TTFT 时口径是「首个非空输出 token（<b>含 <code>reasoning_content</code></b>）」，只回 role 的首 chunk（约 2 ms）不算首字。</td>
+</tr>
+<tr>
+<td class="must">清磁盘时，这些分片不能删</td>
+<td><code>--ple-gguf</code> 指向的那个分片（<code>Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf</code>；AD 线是 <code>…-UD-Q5_K_XL-00002-of-00002.gguf</code>）是 <b>PLE/Engram 表源</b>，删了引擎加载不到表；<code>…/components/…</code> 下的 <code>strata-vision</code> / <code>strata-vision-hip</code> 是<b>视觉二进制</b>不是模型分片；<code>prepared/</code> 与 <code>trunk40-*.gguf</code> 是引擎实际加载的<b>成品表</b>。原始大分片在成品表生成后可以清，但这三类必须留。</td>
+</tr>
+<tr>
+<td class="no">只改 <code>panel-cfg/*</code> 生成物</td>
+<td><code>buildComboConfigFile()</code> 每次 apply/restart 都从「模板 + 画像」重新生成，只改生成物会被下一次 apply 覆盖。持久修改必须写进<b>两个模板</b>（<code>qwen4.json</code> 与 <code>qwen4-ad.json</code>）。</td>
+</tr>
+<tr>
+<td class="no">面板动作想不起别的名字</td>
+<td>动作集合是写死的三个分支 <code>apply</code> / <code>restart</code> / <code>stop</code>，<b>没有 <code>start</code></b>（<code>fairshare</code> 卡片是另一组三个：<code>start</code> / <code>stop</code> / <code>restart</code>）。非法动作应被 400 拒掉——实测 <code>shutdown</code> / <code>;; reboot</code> / <code>RESTART</code> / 空体全 400，走 <code>execFileSync</code> argv + 常量单元名，不拼 shell。</td>
+</tr>
+<tr>
+<td class="no">本机同时当开发环境和被测系统时乱压</td>
+<td>同时派 5 个子智能体打本地 Strata，引擎 <b>SIGABRT</b> 崩掉（47 GB resident + 4.4 GB swap）。并发控制在 <b>3–4 个以内</b>，长基准挑空闲窗口或拆短；跑之前先看引擎日志有没有别的活会话在跑。</td>
+</tr>
+<tr>
+<td class="no">把备份写到 <code>/tmp</code></td>
+<td>机器一重启备份和「出问题就恢复备份」的方案一起消失（Ubuntu 的 <code>/tmp</code> 由 systemd-tmpfiles / 启动清理管，tmpfs 型掉电即失）。备份要落持久盘、带日期子目录，并把备份路径写进变更说明。同一条道理引擎侧也有：会话快照默认目录对 tmpfs 有 <code>is_ram_fs</code> 拒绝。</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="configs">
+<h2>九、配置附录（全量实物）</h2>
+
+<p>下面这些是从真机<b>逐字抓下来再脱敏</b>的在跑配置，不是手写示例（抓取 2026-12-30 15:30，全程只读）。同一批文件也在仓库 <code>configs/</code> 目录下，可直接下载比对。脱敏规则：密钥/令牌一律占位符（<code>&lt;API_KEY&gt;</code> / <code>&lt;ADMIN_TOKEN&gt;</code> / <code>&lt;PANEL_PASSWORD&gt;</code>）、内网 IP 泛化成 <code>&lt;LAN_IP&gt;</code>、<code>ss</code> 输出里的 PID 泛化成 <code>&lt;PID&gt;</code>、家目录泛化成 <code>/srv/llm/…</code>。<b>端口号、进程名、文件名、参数名、日志原文保持真实</b>——复现需要。</p>
+
+<h4>configs/README.md</h4><h5>configs/ 目录说明</h5>
+<p>这些是从真机（AMD 5700X + 2×32 GB DDR4@3600 + RX 7900 XTX 24 GB，Ubuntu Server 裸机 + ROCm）<strong>逐字抓下来再脱敏</strong>的在跑配置，不是手写的示例。抓取时间 2026-12-30 15:30，全程只读。</p>
+<div class="tscroll"><table class="data"><thead><tr><th>文件</th><th>真机路径</th><th>说明</th></tr></thead><tbody><tr><td><code>engine-qwen4-orig.json</code></td><td><code>/srv/llm/strata-rdna3/qwen4.json</code></td><td>Strata 引擎模板 · 原版（审查版）线。<strong>模板</strong>，面板 apply 时叠加 profiles.full 生成 <code>panel-cfg/orig-full.json</code></td></tr><tr><td><code>engine-qwen4-ad-uncensored.json</code></td><td><code>/srv/llm/strata-rdna3/qwen4-ad.json</code></td><td>引擎模板 · 去审查线。容量参数与原版线不同档（见下表）</td></tr><tr><th><code>proxy-config-in-use.json</code></th><td><code>/srv/llm/fairshare-ai/config.json</code></td><td>aifs 代理<strong>当前在用</strong>的那份（权限 0600）。注意：代理代码已迁到 <code>/srv/llm/aifs</code>，配置仍留在旧目录。<strong>取证期间（约 15:30）这份的 <code>clientKeys</code> 正在被改</strong>——原引擎 key 的条目从 <code>qodercli</code> 改名成 <code>legacy</code>，<code>qodercli</code>/<code>default</code> 各换了新值；本文件按最新结构收录（三个键全脱敏）。</td></tr><tr><th><code>proxy-config.example.json</code></th><td><code>/srv/llm/aifs/config.example.json</code></td><td>仓库自带示例（本来就没有密钥，原样收录）</td></tr><tr><th><code>systemd-fairshare-ai.live.service</code></th><td><code>/etc/systemd/system/fairshare-ai.service</code></td><td>生产单元，与真机<strong>逐字节相同</strong></td></tr><tr><th><code>systemd-fairshare-ai.repo-template.service</code></th><td><code>/srv/llm/aifs/deploy/fairshare-ai.service</code></td><td>仓库模板，比线上那份落后（WorkingDirectory/ExecStart 仍指旧 JS 目录），但注释里写了 <code>Restart=always</code> 的理由</td></tr><tr><th><code>server-panel-config.redacted.json</code></th><td><code>/srv/llm/server-panel/config.json</code></td><td>面板配置。<code>strataCtl.variants/profiles/presets</code> 保留真实数值，只替换密钥</td></tr><tr><th><code>client-providers-skeleton.json</code></th><td><code>/srv/llm/.qoder-cn/settings.json</code> 的 providers 段</td><td>骨架（键名 + 非敏感值），展示客户端是怎么接上 8080 的</td></tr><tr><th><code>port-topology-cheatsheet.txt</code></th><td><code>ss -ltnp</code> + <code>systemctl</code> 实况摘录</td><td>谁在哪个端口/进程</td></tr></tbody></table></div>
+<h6>两条模板线的真实差异（容易误以为「只是换个模型」）</h6>
+<div class="tscroll"><table class="data"><thead><tr><th>参数</th><th>原版线</th><th>去审查线</th></tr></thead><tbody><tr><th><code>--expert-cache</code></th><td>10240（全专家）</td><td>auto</td></tr><tr><th><code>--max-context</code></th><td class="num">1048576</td><td class="num">131072</td></tr><tr><th><code>--kv-resident</code></th><td class="num">49152</td><td class="num">4096</td></tr><tr><th><code>--vram-reserve-mib</code></th><td class="num">640</td><td>16384（留给 ComfyUI）</td></tr><tr><th><code>--conversation-cache-mib</code> / <code>-slots</code></th><td class="num">24576 / 12</td><td class="num">8192 / 4</td></tr><tr><td><code>--pcie-frac 0</code></td><td>有</td><td>无</td></tr><tr><th><code>--ple-io mmap</code></th><td>有</td><td>无（空闲 RAM 够 → 自动转 ram，14.3 GiB 锁死）</td></tr><tr><th><code>--conversation-cache-min-free-mib</code></th><td class="num">3072</td><td>无</td></tr><tr><th><code>env GPU_MAX_HW_QUEUES</code></th><td class="num">16</td><td class="num">6</td></tr><tr><th><code>env STRATA_PA_PAIR</code></th><td class="num">0</td><td>未设</td></tr><tr><th><code>vision.gpu</code></th><td>true</td><td>false</td></tr><tr><th><code>host</code> / <code>port</code></th><td class="num">127.0.0.1 / 8081</td><td>127.0.0.1 / 8081（两条线都已收口到回环）</td></tr></tbody></table></div>
+<h6>脱敏规则</h6>
+<p>所有密钥/令牌一律替换为 <code>&lt;REDACTED_用途&gt;</code>：引擎 <code>api_key</code>、代理 <code>upstream.apiKey</code>、<code>clientKeys.default</code> / <code>clientKeys.qodercli</code>、<code>adminToken</code>、面板 <code>auth.password</code>、<code>napcat.token</code>。另外把内网 IP 泛化成 <code>&lt;LAN_IP&gt;</code>、<code>ss</code> 输出里的 PID 泛化成 <code>&lt;PID&gt;</code>（PID 是易变值，写死反而误导）。</p>
+<p>保留未脱敏的：用户名 <code>llm</code>、主机名位置（已写成 <code>&lt;HOST&gt;</code>，正文未出现真实值）、绝对路径、模型包名、社区量化包与去审查模型名。<strong>这几项属于「技术上不是密钥、但会暴露这台机器」的信息，公开发布前请自己过一遍</strong>，详见 <code>../deploy.md</code> 末尾「发布前须知」。</p>
+<details><summary><code>configs/client-providers-skeleton.json</code></summary><pre class="cfg"><code>{
+  "_note": "客户端侧唯一需要改的东西：providers 里两条 OpenAI-compatible 条目，baseUrl 指代理 8080，apiKey 直接沿用「引擎原本的 api_key」——因为那个值已被登记为代理的 clientKeys.qodercli，所以端口对调时客户端零改动。真机路径 /srv/llm/.qoder-cn/settings.json。内网 IP 已泛化为 &lt;LAN_IP&gt;。",
+  "providers": {
+    "strata": {
+      "type": "openai-compatible",
+      "protocol": "openai",
+      "authType": "bearer",
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "apiKey": "&lt;REDACTED_ENGINE_API_KEY&gt;",
+      "displayName": "Strata 本地",
+      "model": "qwen4-35b-a3b-ad-uncensored-iq4_xs"
+    },
+    "&lt;provider-uuid&gt;": {
+      "type": "openai-compatible",
+      "protocol": "openai",
+      "authType": "bearer",
+      "baseUrl": "http://&lt;LAN_IP&gt;:8080/v1",
+      "apiKey": "&lt;REDACTED_ENGINE_API_KEY&gt;",
+      "model": "qwen4-35b-a3b-ud-iq4_xs",
+      "models": [
+        {
+          "model": "qwen4-35b-a3b-ud-iq4_xs",
+          "displayName": "qwen4-35b-a3b-ud-iq4_xs",
+          "contextWindow": 1000000,
+          "capabilities": {
+            "vision": true,
+            "thinking": { "supportsEffort": false }
+          }
+        }
+      ]
+    }
+  }
+}</code></pre></details>
+<details><summary><code>configs/engine-qwen4-ad-uncensored.json</code></summary><pre class="cfg"><code>{
+ "exe": "/srv/llm/strata-src/Strata-rdna3/build-q4lite/strata",
+ "args": [
+  "--pack",
+  "/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ad-uncensored-iq4_xs",
+  "--native",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/trunk40-AD-Uncensored-IQ4_XS.gguf",
+  "--native-dense-gguf",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/trunk40-AD-Uncensored-IQ4_XS.gguf",
+  "--ple-gguf",
+  "/srv/llm/uncensored-qwen4/Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf",
+  "--expert-profile",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/expert-profile-40x256.bin",
+  "--expert-cache",
+  "auto",
+  "--prefill",
+  "32768",
+  "--max-context",
+  "131072",
+  "--kv",
+  "int8",
+  "--kv-resident",
+  "4096",
+  "--vram-reserve-mib",
+  "16384",
+  "--mtp",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/mtp-rt-blk40",
+  "--spec",
+  "3",
+  "--spec-min-p",
+  "0.5",
+  "--conversation-cache-mib",
+  "8192",
+  "--conversation-cache-slots",
+  "4",
+  "--vision"
+ ],
+ "cwd": "/srv/llm/strata-src/Strata-rdna3",
+ "tokenizer": "/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ad-uncensored-iq4_xs/tokenizer",
+ "model_name": "qwen4-35b-a3b-ad-uncensored-iq4_xs",
+ "arch": "qwen4exp_q4_lite",
+ "log": "/srv/llm/strata-rdna3/engine-ad.log",
+ "lib_dirs": [
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_libraries_gfx110X_dgpu/lib",
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/lib",
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_core/lib"
+ ],
+ "port": 8081,
+ "host": "127.0.0.1",
+ "api_key": "&lt;REDACTED_ENGINE_API_KEY&gt;",
+ "drafting": "mtp",
+ "backend": "hip",
+ "gpu": [
+  0
+ ],
+ "env": {
+  "STRATA_NO_ARENA_THP": "1",
+  "GPU_MAX_HW_QUEUES": "6"
+ },
+ "vision": {
+  "exe": "/srv/llm/.local/share/strata/components/shapes/q4_lite/engine/0.1.93-linux-x86_64-hip-rx7900/strata-vision",
+  "mmproj": "/srv/llm/uncensored-qwen4/mmproj-BF16.gguf",
+  "model": "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/prepared/AD-Uncensored-IQ4_XS/trunk40-AD-Uncensored-IQ4_XS.gguf",
+  "gpu": false,
+  "max_tokens": 1024,
+  "threads": 8
+ }
+}</code></pre></details>
+<details><summary><code>configs/engine-qwen4-orig.json</code></summary><pre class="cfg"><code>{
+ "exe": "/srv/llm/strata-src/Strata-rdna3/build-q4lite/strata",
+ "args": [
+  "--pack",
+  "/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ud-iq4_xs",
+  "--native",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf",
+  "--native-dense-gguf",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf",
+  "--ple-gguf",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+  "--expert-profile",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/expert-profile-40x256.bin",
+  "--expert-cache",
+  "10240",
+  "--prefill",
+  "32768",
+  "--max-context",
+  "1048576",
+  "--kv",
+  "int8",
+  "--kv-resident",
+  "49152",
+  "--pcie-frac",
+  "0",
+  "--vram-reserve-mib",
+  "640",
+  "--mtp",
+  "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/mtp-rt",
+  "--spec",
+  "3",
+  "--spec-min-p",
+  "0.5",
+  "--conversation-cache-mib",
+  "24576",
+  "--conversation-cache-slots",
+  "12",
+  "--vision",
+  "--ple-io",
+  "mmap",
+  "--conversation-cache-min-free-mib",
+  "3072"
+ ],
+ "cwd": "/srv/llm/strata-src/Strata-rdna3",
+ "tokenizer": "/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ud-iq4_xs/tokenizer",
+ "model_name": "qwen4-35b-a3b-ud-iq4_xs",
+ "arch": "qwen4exp_q4_lite",
+ "log": "/srv/llm/strata-rdna3/engine.log",
+ "lib_dirs": [
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_libraries_gfx110X_dgpu/lib",
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/lib",
+  "/srv/llm/strata-src/Strata-rdna3/.venv/lib/python3.12/site-packages/_rocm_sdk_core/lib"
+ ],
+ "port": 8081,
+ "host": "127.0.0.1",
+ "api_key": "&lt;REDACTED_ENGINE_API_KEY&gt;",
+ "drafting": "mtp",
+ "backend": "hip",
+ "gpu": [
+  0
+ ],
+ "env": {
+  "STRATA_NO_ARENA_THP": "1",
+  "GPU_MAX_HW_QUEUES": "16",
+  "STRATA_PA_PAIR": "0"
+ },
+ "vision": {
+  "exe": "/srv/llm/.local/share/strata/components/shapes/q4_lite/engine/0.1.93-linux-x86_64-hip-rx7900/strata-vision-hip",
+  "cpu_exe": "/srv/llm/.local/share/strata/components/shapes/q4_lite/engine/0.1.93-linux-x86_64-hip-rx7900/strata-vision",
+  "mmproj": "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/mmproj-BF16.gguf",
+  "model": "/srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf",
+  "gpu": true,
+  "max_tokens": 1024,
+  "threads": 8
+ }
+}</code></pre></details>
+<details><summary><code>configs/port-topology-cheatsheet.txt</code></summary><pre class="cfg"><code>端口拓扑小抄（2026-12-30 15:30 真机只读取证，主机名已泛化为 &lt;HOST&gt;，内网 IP 已泛化为 &lt;LAN_IP&gt;）
+
+$ ss -ltnp | grep -E ':808[0-9]|:8460'
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port  Process
+LISTEN 0      511          0.0.0.0:8080       0.0.0.0:*    users:(("node",pid=&lt;PID&gt;,fd=21))
+LISTEN 0      256        127.0.0.1:8081       0.0.0.0:*    users:(("python",pid=&lt;PID&gt;,fd=11))
+LISTEN 0      511          0.0.0.0:8460       0.0.0.0:*    users:(("node",pid=&lt;PID&gt;,fd=22))
+
+三条一句话：
+  8080  = aifs 调度代理（node /usr/bin/node .../aifs/dist/cli.js），0.0.0.0 对外
+  8081  = Strata 引擎包装（.venv/bin/python -m serve.server --host 127.0.0.1 --port 8081），仅回环
+  8460  = server-panel 管理面板（node），0.0.0.0 对外
+
+取证用的监听者命令行（注意 /proc/&lt;pid&gt;/cmdline 是 NUL 分隔，必须先 tr）：
+$ tr '\0' ' ' &lt; /proc/&lt;8080-pid&gt;/cmdline
+/usr/bin/node /srv/llm/aifs/dist/cli.js --config /srv/llm/fairshare-ai/config.json
+$ tr '\0' ' ' &lt; /proc/&lt;8081-pid&gt;/cmdline
+/srv/llm/strata-src/Strata-rdna3/.venv/bin/python -m serve.server --engine strata \
+  --config /srv/llm/strata-rdna3/panel-cfg/orig-full.json --host 127.0.0.1 --port 8081
+
+引擎侧生效的是「生成物」panel-cfg/orig-full.json，不是模板 qwen4.json；本次核验两者逐字段相同
+（面板 apply/restart 时会从「模板 + profiles.full」重新生成它）。组合状态文件：
+$ cat /srv/llm/strata-rdna3/.panel-combo.json
+{"variant":"orig","aux":"none","config":"/srv/llm/strata-rdna3/panel-cfg/orig-full.json","updatedAt":"2026-12-30T05:25:51.799Z"}
+
+单元与进程状态：
+$ systemctl is-active fairshare-ai.service server-panel.service
+active
+active
+$ systemctl show fairshare-ai.service -p MainPID -p ActiveEnterTimestamp
+MainPID=&lt;PID&gt;
+ActiveEnterTimestamp=Wed 2026-12-30 15:29:55 CST
+
+从局域网外部验证「8081 确实不公开」：
+$ curl -m 3 http://&lt;LAN_IP&gt;:8081/v1/models      → connection refused（curl exit 7）
+$ curl -m 3 http://&lt;LAN_IP&gt;:8080/v1/models      → 200（用客户端门票 key（配置里的 <API_KEY>））</code></pre></details>
+<details><summary><code>configs/proxy-config-in-use.json</code></summary><pre class="cfg"><code>{
+  "listenHost": "0.0.0.0",
+  "listenPort": 8080,
+  "dataDir": "/srv/llm/fairshare-ai/data",
+  "upstream": {
+    "baseUrl": "http://127.0.0.1:8081/v1",
+    "apiKey": "&lt;REDACTED_UPSTREAM_ENGINE_API_KEY&gt;",
+    "apiKeyEnv": "",
+    "model": null
+  },
+  "clientKeys": {
+    "default": "&lt;REDACTED_PROXY_CLIENT_KEY_default&gt;",
+    "qodercli": "&lt;REDACTED_PROXY_CLIENT_KEY_qodercli&gt;",
+    "legacy": "&lt;REDACTED_ENGINE_API_KEY&gt;"
+  },
+  "clientPriorities": {},
+  "adminToken": "&lt;REDACTED_PROXY_ADMIN_TOKEN&gt;",
+  "admin": {
+    "protectStatus": true
+  },
+  "scheduler": {
+    "concurrency": 1,
+    "baseLevel": 2,
+    "maxLevel": 5,
+    "agingMs": 10000,
+    "shortPromptFirst": true,
+    "toolReturnBoost": true,
+    "toolWaitRememberMs": 300000,
+    "maxInflightPerSession": 1,
+    "maxQueueWaitMs": 180000,
+    "pause": false
+  },
+  "budget": {
+    "charsPerToken": 3,
+    "calibrate": true,
+    "reserveTokens": 16,
+    "maxContextTokens": null,
+    "outputCapTokens": null
+  },
+  "timeouts": {
+    "idleTimeoutMs": 300000
+  },
+  "identity": {
+    "headerNames": [
+      "x-proxy-session",
+      "x-aifs-session",
+      "x-agentos-session",
+      "x-deepseek-harness-session-id"
+    ],
+    "priorityHeader": "x-proxy-priority"
+  },
+  "audit": {
+    "enabled": true,
+    "maxEvents": 200
+  }
+}</code></pre></details>
+<details><summary><code>configs/proxy-config.example.json</code></summary><pre class="cfg"><code>{
+  "listenHost": "127.0.0.1",
+  "listenPort": 8080,
+  "dataDir": "data",
+  "upstream": {
+    "baseUrl": "http://127.0.0.1:8081/v1",
+    "apiKey": "",
+    "apiKeyEnv": "",
+    "model": null
+  },
+  "clientKeys": {
+    "default": ""
+  },
+  "clientPriorities": {},
+  "adminToken": "",
+  "admin": {
+    "protectStatus": true
+  },
+  "scheduler": {
+    "concurrency": 1,
+    "baseLevel": 2,
+    "maxLevel": 5,
+    "agingMs": 10000,
+    "shortPromptFirst": true,
+    "toolReturnBoost": true,
+    "toolWaitRememberMs": 300000,
+    "maxInflightPerSession": 0,
+    "maxQueueWaitMs": 180000,
+    "pause": false
+  },
+  "budget": {
+    "charsPerToken": 3,
+    "calibrate": true,
+    "reserveTokens": 16,
+    "maxContextTokens": null,
+    "outputCapTokens": null
+  },
+  "timeouts": {
+    "idleTimeoutMs": 120000
+  },
+  "identity": {
+    "headerNames": [
+      "x-proxy-session",
+      "x-aifs-session",
+      "x-agentos-session",
+      "x-deepseek-harness-session-id"
+    ],
+    "priorityHeader": "x-proxy-priority"
+  },
+  "audit": {
+    "enabled": true,
+    "maxEvents": 200
+  }
+}</code></pre></details>
+<details><summary><code>configs/server-panel-config.redacted.json</code></summary><pre class="cfg"><code>{
+  "port": 8460,
+  "auth": {
+    "enabled": false,
+    "password": "&lt;REDACTED_PANEL_LOGIN_PASSWORD&gt;",
+    "sessionDays": 7
+  },
+  "strata": {
+    "baseUrl": "http://127.0.0.1:8081/v1",
+    "webui": "",
+    "apiKey": "&lt;REDACTED_ENGINE_API_KEY&gt;"
+  },
+  "napcat": {
+    "baseUrl": "http://127.0.0.1:6099",
+    "token": "&lt;REDACTED_NAPCAT_TOKEN&gt;",
+    "apiBaseUrl": "http://127.0.0.1:3000"
+  },
+  "agent": {
+    "enabled": true,
+    "command": "/srv/llm/.local/bin/qoderclicn",
+    "args": [],
+    "workdir": "/srv/llm/server-panel",
+    "permissionMode": "accept_edits"
+  },
+  "strataCtl": {
+    "enabled": true,
+    "ctlScript": "/srv/llm/strata-rdna3/strata-ctl.sh",
+    "runDir": "/srv/llm/strata-rdna3",
+    "generatedDir": "/srv/llm/strata-rdna3/panel-cfg",
+    "stateFile": "/srv/llm/strata-rdna3/.panel-combo.json",
+    "variants": {
+      "orig": {
+        "name": "Qwen4 原版 (UD-IQ4_XS)",
+        "template": "/srv/llm/strata-rdna3/qwen4.json"
+      },
+      "uncensored": {
+        "name": "Qwen4 去审查 (AD-IQ4_XS)",
+        "template": "/srv/llm/strata-rdna3/qwen4-ad.json"
+      }
+    },
+    "profiles": {
+      "full": {
+        "vramReserveMib": 640,
+        "maxContext": 1048576,
+        "kvResident": 49152,
+        "convSlots": 12,
+        "convCacheMib": 24576,
+        "prefill": 32768,
+        "spec": 3,
+        "specMinP": 0.5
+      },
+      "aux": {
+        "vramReserveMib": 16384,
+        "maxContext": 524288,
+        "kvResident": 4096,
+        "convSlots": 1,
+        "convCacheMib": 8192,
+        "prefill": 32768,
+        "spec": 3,
+        "specMinP": 0.5
+      }
+    },
+    "auxWorkflows": {
+      "image": {
+        "name": "图片模型 (MOSS)",
+        "workflow": "/srv/llm/models/workflows/moss-image-anime-turbo.json"
+      },
+      "video": {
+        "name": "视频模型 (MiniMax H3)",
+        "workflow": "/srv/llm/models/workflows/video_minimax_h3_t2v.json"
+      }
+    },
+    "presets": [
+      {
+        "id": "mode1",
+        "name": "模式1 · 纯 Qwen4",
+        "desc": "原版 · 全显存驻留 · 1M 上下文 · 不启动 ComfyUI",
+        "variant": "orig",
+        "aux": "none"
+      },
+      {
+        "id": "mode2",
+        "name": "模式2 · 图片+Qwen4",
+        "desc": "去审查 · 预留 16G 显存给 MOSS 图片模型 · 512K 单并发",
+        "variant": "uncensored",
+        "aux": "image"
+      },
+      {
+        "id": "mode3",
+        "name": "模式3 · 视频+Qwen4",
+        "desc": "去审查 · 预留 16G 显存给 MiniMax H3 视频模型 · 512K 单并发",
+        "variant": "uncensored",
+        "aux": "video"
+      }
+    ],
+    "comfy": {
+      "dir": "/srv/llm/ComfyUI",
+      "python": "/srv/llm/ComfyUI/.venv/bin/python",
+      "port": 8188,
+      "extraModelPaths": "/srv/llm/ComfyUI/extra_model_paths.yaml",
+      "pidFile": "/srv/llm/models/.comfyui.pid",
+      "log": "/srv/llm/models/comfyui.log",
+      "extraArgs": []
+    }
+  }
+}</code></pre></details>
+<details><summary><code>configs/systemd-fairshare-ai.live.service</code></summary><pre class="cfg"><code>[Unit]
+Description=FairShare (aifs v0.2.0) request scheduling proxy on :8080
+Documentation=https://github.com/Pasumao/aifs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=llm
+WorkingDirectory=/srv/llm/aifs
+ExecStart=/usr/bin/node /srv/llm/aifs/dist/cli.js --config /srv/llm/fairshare-ai/config.json
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fairshare-ai
+
+[Install]
+WantedBy=multi-user.target</code></pre></details>
+<details><summary><code>configs/systemd-fairshare-ai.repo-template.service</code></summary><pre class="cfg"><code>[Unit]
+Description=aifs OpenAI-compatible concurrency scheduling proxy
+Documentation=file:///srv/llm/fairshare-ai/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=llm
+WorkingDirectory=/srv/llm/fairshare-ai
+# 部署前先在目录内执行 npm install &amp;&amp; npm run build，生成 dist/cli.js
+# 若 node 不在 /usr/bin/node（例如 nvm 安装），请改为实际绝对路径（可用 which node 查看）
+ExecStart=/usr/bin/node /srv/llm/fairshare-ai/dist/cli.js --config /srv/llm/fairshare-ai/config.json
+# 注意：cli.js 收到 SIGTERM 会优雅退出并以 exit 0 结束，Restart=on-failure 不会拉起，
+# 因此这里用 always（显式 systemctl stop 仍不会自动重启）。
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fairshare-ai
+
+[Install]
+WantedBy=multi-user.target</code></pre></details>
+</section>
+
+<section id="rollback">
+<h2>十、回滚与已知边界</h2>
+
+<h3>10.1 已知边界（照做的人应该知道的天花板）</h3>
+<table>
+<thead><tr><th>边界</th><th>具体表现</th></tr></thead>
+<tbody>
+<tr><td>代理只实现两个路由</td><td><code>/v1/chat/completions</code> 与 <code>/v1/models</code>。<b>其余 <code>/v1/*</code>（embeddings、images、audio、<code>/v1/completions</code>）走 8080 一律 501</b>。要加这类客户端，要么在代理补路由，要么让这个客户端直连 <code>127.0.0.1:8081</code>。</td></tr>
+<tr><td>槽位并发在这块 24 G 卡上结构性吃亏</td><td>不是引擎写坏了，是账不够：1M 会话锁 10.31 GiB pinned + 专家 arena 16.25 GiB，把并发空间吃光。<b>这台机器上 1M 只能配 1 路。</b>实验臂拿到的 1.3–1.9x 都是「视觉在 CPU + 减驻留 + 压专家槽」换来的，生产形态装不下。去审查变体的 <code>qwen4-ad.json</code> 同样收口到 <code>127.0.0.1:8081</code>，但<b>没有实测过</b>（验证它需要真的切一次模型 = 再重启一次引擎），机制同源，属推断。</td></tr>
+<tr><td>显存零余量</td><td>稳态 free 698 MiB，与 <code>--vram-reserve-mib 640</code> 只差 58 MiB。加视觉塔、加并发槽、加 MTP 窗口都要先还这 58 MiB。作者另一口径说 512 也测过，对应风险是 #2065 的换页告警；batch 场景建议抬到 704 左右。</td></tr>
+<tr><td>去审查变体是<b>另一套参数</b>，不是「同参数换模型」</td><td>把 AD 线写成「orig 换个 pack」是错的。独立一套：<code>--expert-cache auto</code>、<code>--max-context 131072</code>、<code>--kv-resident 4096</code>、<code>--vram-reserve-mib 16384</code>（留显存给出图）、conv-cache <code>8192</code> / slots <code>4</code>、<code>vision.gpu=false</code>、env 只有 <code>GPU_MAX_HW_QUEUES=6</code>、没有 <code>--pcie-frac</code>、没有 <code>--ple-io mmap</code>（于是那张表按「空闲 RAM 够」自动转 ram，<b>14.3 GiB 直接锁死不可回收</b>）、专家槽单价 1.734 MiB（10240 = 17.34 GiB）。跨配置复用账本必须逐项重算。</td></tr>
+<tr><td>未结案 / 未测清单（不得写成已验证）</td><td>XTX 自己的顺序读上限（作者的 637–640 GB/s 是 R9700 平台）；本机缺口分配的逐项实测（<code>STRATA_DECODE_TIMING=1</code> 未跑）；<code>GPU_MAX_HW_QUEUES=16</code> 对本机 decode 的微观影响；<b><code>--spec 4</code></b> 与 <code>--spec-min-p</code> 组合的本机 A/B；换结构化 fixture 后的接受率上限（杠杆最大且不动带宽，未测）；生产口径（默认 <code>suffix_draft=3</code>）的 spec2 vs spec3。</td></tr>
+</tbody>
+</table>
+
+<h3>10.2 回滚路径</h3>
+<ol class="checks">
+<li><b>引擎回滚</b>：生产口 8080 的生效配置是「模板 + 画像」生成的 <code>panel-cfg/orig-full.json</code>。回滚 = 面板 <code>restart</code> 到另一个 preset（<code>{"action":"restart","variant":"orig","aux":"none"}</code>），或把模板恢复成改前备份后 apply。<b>自编译引擎的回滚靠「旧 build 目录/worktree 不删」</b>：新版本永远另开一棵 worktree + 独立 build 目录 + 独立端口（本机实验口 8095），出问题时生产二进制原地不动，不需要回滚动作。</li>
+<li><b>改坏之后的核验手段</b>：拿改前备份和新生成的 <code>panel-cfg/orig-full.json</code> 做掩码 diff，差异应当恰好等于你预期的那几行。这一步比任何口头保证都管用。</li>
+<li><b>排队层回滚</b>：代理是可插拔的一层。把它停掉、把客户端 <code>baseUrl</code> 指回 <code>http://127.0.0.1:8081/v1</code>，模型服务照常用——<b>引擎不依赖代理活着</b>。回滚件要落持久盘并带一条自检命令（<code>curl 127.0.0.1:8080/healthz</code> 这类），别放 <code>/tmp</code>；旧版实现的自检路径与现版不同，回滚后按 <a href="#aifs">3.6</a> 那两条路由重新核一遍。</li>
+<li><b>快照/会话池回滚</b>：显式传值永不被引擎改写（"An explicit value, 0 included, is never touched"）。要退回默认策略就把对应 <code>--conversation-cache-*</code> 项从模板里删掉，别试着传 0 之外的「小值」。</li>
+<li><b>切模型（orig ↔ AD）</b>：走面板 variant 切换 = 换模板 + 重启引擎。<b>两条线的容量参数不是一个量级</b>（1M/49152/640 ↔ 131072/4096/16384），切完必须重新看第 2–5 条验收指纹，不能沿用另一条线的账。</li>
+</ol>
+</section>
+</main>
+<footer class="wrap"><p>本站为静态单页文档，无构建产物、无外部依赖：图表是仓库里预先生成的内联 SVG，断网也能渲染。<a href="README.md">README</a> 里有本地预览方法与复现前提。许可建议 MIT（见 README 说明）。</p></footer>
+</body>
+</html>

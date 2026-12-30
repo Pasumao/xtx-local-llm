@@ -1,0 +1,54 @@
+{
+  "listenHost": "127.0.0.1",
+  "listenPort": 8080,
+  "dataDir": "data",
+  "upstream": {
+    "baseUrl": "http://127.0.0.1:8081/v1",
+    "apiKey": "",
+    "apiKeyEnv": "",
+    "model": null
+  },
+  "clientKeys": {
+    "default": ""
+  },
+  "clientPriorities": {},
+  "adminToken": "",
+  "admin": {
+    "protectStatus": true
+  },
+  "scheduler": {
+    "concurrency": 1,
+    "baseLevel": 2,
+    "maxLevel": 5,
+    "agingMs": 10000,
+    "shortPromptFirst": true,
+    "toolReturnBoost": true,
+    "toolWaitRememberMs": 300000,
+    "maxInflightPerSession": 0,
+    "maxQueueWaitMs": 180000,
+    "pause": false
+  },
+  "budget": {
+    "charsPerToken": 3,
+    "calibrate": true,
+    "reserveTokens": 16,
+    "maxContextTokens": null,
+    "outputCapTokens": null
+  },
+  "timeouts": {
+    "idleTimeoutMs": 120000
+  },
+  "identity": {
+    "headerNames": [
+      "x-proxy-session",
+      "x-aifs-session",
+      "x-agentos-session",
+      "x-deepseek-harness-session-id"
+    ],
+    "priorityHeader": "x-proxy-priority"
+  },
+  "audit": {
+    "enabled": true,
+    "maxEvents": 200
+  }
+}
