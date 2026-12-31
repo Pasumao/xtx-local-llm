@@ -16,7 +16,7 @@
 
 <p>一台 AMD 桌面机：<b>Ryzen 7 5700X</b>（65 W 档）· <b>64 GB（2×32 GB）DDR4-2999</b> · <b>Radeon RX 7900 XTX 24 GB（gfx1100）</b>，Ubuntu Server 24.04 裸机（不用虚拟化、不做显卡直通），ROCm 不装系统包、直接用 venv 里的 pip SDK。跑的是社区量化包 <b>UD-IQ4_XS</b> 的 <b>Qwen4-35B-A3B</b> MoE（35 B 总参，每 token 约 3 B 激活 + 约 20 B Engram/PLE 表），推理引擎是社区 fork <b>Strata-rdna3</b> 的<b>自编译版</b>（不是官方发行包），对外是 OpenAI 兼容接口。</p>
 
-<p>最终形态：<b>单路 1M 上下文的本地服务</b>。引擎启动后 <code>n_ctx 1048576</code>，全部 <b>10240</b> 个专家槽驻在显存（<b>16.25 GiB</b>），完整 K/V 常驻锁页主机内存（一份 1M 会话 = <b>10.31 GiB</b>），显存里只留 <b>49152</b> 格缓存环。单流解码实测 <b>228–261 tok/s</b>（1024 token 输出口径、prefill 隔离法；512 tok 口径 181–235，256 tok 口径 233.8–300——同一台机器不同口径，数字不可互相替换）；prefill 稳定 <b>5700–6200 tok/s</b>、与并发路数无关；1M 冷启动约 <b>175–220 s</b>，唯一杠杆是前缀复用（262K 的 TTFT 从 51.6 s 掉到 1.4 s）。</p>
+<p>最终形态：<b>单路 1M 上下文的本地服务</b>。引擎启动后上下文 <code>1048576</code> 生效（KV streaming 行显示 <code>of 1048576 cells</code>），全部 <b>10240</b> 个专家槽驻在显存（<b>16.25 GiB</b>），完整 K/V 常驻锁页主机内存（一份 1M 会话 = <b>10.31 GiB</b>），显存里只留 <b>49152</b> 格缓存环。真实 agent 负载下引擎侧联测单流解码 <b>266–303 tok/s</b>（稳态约 <b>270</b>）；prefill 隔离法 1024 输出口径为 228–261 tok/s（512 口径 181–235、256 口径 233.8–300）——同一台机器不同口径，数字不可互相替换；prefill 稳定 <b>5700–6200 tok/s</b>、与并发路数无关；1M 冷启动约 <b>175–220 s</b>，唯一杠杆是前缀复用（262K 的 TTFT 从 51.6 s 掉到 1.4 s）。</p>
 
 <p>一句话结论：<b>在这块 24 G 卡上，「1M 窗口 + 全专家驻留」和「多槽并发」在内存账上是互斥的，不是调参能调和的。</b>≥64K 档并发实测聚合只有单路的 0.82–0.93 倍，瓶颈是 prefill 串行而不是解码带宽；所以拍板维持<b>单路 1M + 上层排队</b>（排队层怎么装见第二节）。这份站点的目的：让另一个人照着把同一套东西装出来，并且知道哪些坑不用再踩。</p>
 
@@ -24,8 +24,8 @@
 <table>
 <thead><tr><th>项</th><th>本机实测值</th><th>为什么必须是这个量级</th></tr></thead>
 <tbody>
-<tr><td>显卡</td><td>AMD Radeon RX 7900 XTX 24 GB，<code>gfx1100</code>（RDNA3）</td><td>专家池 16.25 GiB + KV 环 + 视觉塔 + 计算缓冲都要塞进 24 G；全加载后稳态 <code>free</code> 只剩 698 MiB</td></tr>
-<tr><td>显存</td><td>24 GB（实测稳态余量 698 MiB）</td><td>加视觉塔、加并发槽、加 MTP 窗口都得先还这 698 MiB，见「回滚与已知边界」</td></tr>
+<tr><td>显卡</td><td>AMD Radeon RX 7900 XTX 24 GB，<code>gfx1100</code>（RDNA3）</td><td>专家池 16.25 GiB + KV 环 + 视觉塔 + 计算缓冲都要塞进 24 G；全加载后稳态 <code>free</code> 只剩 878 MiB（main+fix 实测；旧 build 为 698）</td></tr>
+<tr><td>显存</td><td>24 GB（实测稳态余量 878 MiB）</td><td>加视觉塔、加并发槽、加 MTP 窗口都得先还这 878 MiB，见「回滚与已知边界」</td></tr>
 <tr><td>内存</td><td>64 GB（2×32 GB）DDR4-2999</td><td>锁页主机内存约 26–27 GiB（专家 arena 16.25 GiB + 1M 会话 KV 10.31 GiB 起步）；整机 GTT/锁页总额约 31.4 GiB</td></tr>
 <tr><td>CPU</td><td>Ryzen 7 5700X（8 核）</td><td>视觉塔走 CPU 时按 8 线程加载；PLE 走 mmap 时也吃 CPU/IO</td></tr>
 <tr><td>系统</td><td>Ubuntu Server 24.04 裸机</td><td>虚拟化直通这条路已经放弃；ROCm 走 venv 的 pip SDK，不装系统级 ROCm 包</td></tr>
@@ -156,7 +156,7 @@ sha256sum /srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/*.gguf |
 </div>
 
 <h3>步骤 3 · 引擎模板 JSON 的关键字段</h3>
-<p>完整实物见 <a href="#configs">配置附录</a> 的 <code>configs/engine-qwen4-orig.json</code>。这里逐项解释<b>为什么是这个值</b>。真实生产 args 共 18 个开关，逐字如下（<b>注意：没有 <code>--schedule</code></b>，别以为有）：</p>
+<p>完整实物见 <a href="#configs">配置附录</a> 的 <code>configs/engine-qwen4-orig.json</code>。这里逐项解释<b>为什么是这个值</b>。真实生产 args 共 20 个开关，逐字如下（<b>注意：没有 <code>--schedule</code></b>，别以为有）：</p>
 <pre><code>--pack &lt;packs/qwen4-35b-a3b-ud-iq4_xs&gt;
 --native &lt;models/qwen4-35b-a3b/trunk40-UD-IQ4_XS.gguf&gt;
 --native-dense-gguf &lt;同上，同一个文件&gt;
@@ -173,7 +173,7 @@ sha256sum /srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/*.gguf |
 --spec 3
 --spec-min-p 0.5
 --conversation-cache-mib 24576
---conversation-cache-slots 12
+--conversation-cache-slots 256
 --vision
 --ple-io mmap
 --conversation-cache-min-free-mib 3072</code></pre>
@@ -183,14 +183,14 @@ sha256sum /srv/llm/.local/share/strata/Strata-data/models/qwen4-35b-a3b/*.gguf |
 <tbody>
 <tr><td><code>--expert-cache</code></td><td><code>10240</code>（写死，不用 auto）</td><td>10240 = 这份 pack 的专家总数（q4_lite：40 层 × 256 专家的槽位空间）。写死是为了<b>不让引擎按剩余显存自己砍槽位</b>。日志指纹应为 <code>expert cache 10240 slots, 16.25 GiB of VRAM</code></td><td>被砍掉的那部分专家每次路由回 CPU/RAM 算，日志表现为 <code>routed entries per window: CPU 32.3%</code>，直接砍解码速度。<b>注意「写了 10240」不等于「拿到 10240」</b>：在 <code>native_pack + profile</code> 分支仍会裁到 <code>min(请求槽位, free − vram-reserve − pipe_first)</code>，必须核对启动日志的 slots 行和 <code>WARNING: the expert cache holds N of the model's 10240 experts</code></td></tr>
 <tr><td><code>--max-context</code> + <code>--kv int8</code> + <code>--kv-resident</code></td><td><code>1048576</code> · <code>int8</code> · <code>49152</code></td><td>这三项合起来是<b>流式 KV</b>：完整 K/V 常驻锁页主机内存，显存里那 49152 格只是缓存柜，缺失块走 CLOCK 二次机会换入。49152 是实测甜点，它是「1M 窗口 KV 块显存命中率 99.8%」的来源</td><td>往下砍不划算：降到 32768 只多回几百 MiB 显存，赔的是命中率；且有硬下限约 <code>32832</code>，再低退化。成本：每 1024 格约 1.24 MiB，48K 比 32K 贵约 20 MiB，另有 <code>pinned = cells × 10560 B</code></td></tr>
-<tr><td><code>--vram-reserve-mib</code></td><td><code>640</code></td><td>刹车片：引擎按 <code>free − reserve</code> 倒推能给专家池多少。实测这台机器全加载后稳态 <code>free</code> 只有 <b>698 MiB</b>，与 640 只差 58 MiB</td><td>调低就是把自己贴到红线上（作者另一口径说 512 也测过，对应风险是 #2065 的换页告警）；batch 场景作者建议抬到 704 左右。这条也意味着<b>该配置已无余量再往显存里加东西</b></td></tr>
+<tr><td><code>--vram-reserve-mib</code></td><td><code>640</code></td><td>刹车片：引擎按 <code>free − reserve</code> 倒推能给专家池多少。实测这台机器（main+fix）全加载后稳态 <code>free</code> 为 <b>878 MiB</b>，与 640 差 238 MiB（旧 build 是 698、只差 58 MiB）</td><td>调低就是把自己贴到红线上（作者另一口径说 512 也测过，对应风险是 #2065 的换页告警）；batch 场景作者建议抬到 704 左右。这条也意味着<b>该配置显存余量极薄（238 MiB ≈ 24 G 的 1%），再往显存里加东西的空间很小</b></td></tr>
 <tr><td><code>--spec</code> / <code>--spec-min-p</code> / <code>--mtp</code></td><td><code>3</code> / <code>0.5</code> / <code>mtp-rt</code></td><td>七臂 A/B 定的：<code>--spec 3</code> 相对不开净赢 +4–6%，机制层逐项对照 35:0 全胜；<code>0.5</code> 是草稿 token 的最低接受概率闸门</td><td><code>--spec 2</code> 在接受率 ≥ 0.88 的高重复内容上反而输 5–13%，盈亏平衡点 acc2 ≈ 0.883。<code>--spec 4</code> <b>本机未测</b>，是唯一没关的口。独立草稿器 DFlash2 换 MTP 全面更差（见实测账本）</td></tr>
 <tr><td><code>--ple-io mmap</code></td><td><code>mmap</code></td><td>PLE/Engram 那张约 <b>10.73 GiB</b> 的表，默认策略是「空闲 RAM 够就锁成 ram」，一锁<b>不可回收</b>。显式 mmap 把它解锁，让位给 KV 池和会话快照</td><td>不写它：那张表按「空闲 RAM 够」自动转 ram 锁死、不可回收，整机 <code>MemAvailable</code> 见底。写了它：日志 <code>PLE on, table 160003584 rows</code> + <code>10.73 GiB, limit unlimited (at READY)</code>，锁页降到 VmLck 16.25 GiB，1M 会话快照能存下来，恢复 TTFT 9.8 s、埋在 2%/50%/97% 深度的三个暗号 100% 一字不差。代价是 PLE 走文件映射，冷读 I/O 多一些</td></tr>
-<tr><td><code>--conversation-cache-mib</code> / <code>-slots</code> / <code>--conversation-cache-min-free-mib</code></td><td><code>24576</code> / <code>12</code> / <code>3072</code></td><td>会话快照池（前缀复用）。前缀复用是<b>唯一能压 1M 冷启动（约 175–220 s）的杠杆</b>：实测 262K 的 TTFT 从 51.6 s 掉到 1.4 s。<code>min-free 3072</code> 是主机内存地板，低于它就不再收新快照</td><td>这三项要和 <code>--ple-io mmap</code> 一起进才有地方放。已作废的误报：「显式 <code>24576</code> 在新版本会被压到约 15 GiB」是<b>错的</b>——引擎源码注释原话 <em>An explicit value, 0 included, is never touched</em>，那套 quarter 预算只在没显式传值时生效</td></tr>
+<tr><td><code>--conversation-cache-mib</code> / <code>-slots</code> / <code>--conversation-cache-min-free-mib</code></td><td><code>24576</code> / <code>256</code> / <code>3072</code></td><td>会话快照池（前缀复用）。前缀复用是<b>唯一能压 1M 冷启动（约 175–220 s）的杠杆</b>：实测 262K 的 TTFT 从 51.6 s 掉到 1.4 s。<code>min-free 3072</code> 是主机内存地板，低于它就不再收新快照。<b>slots 是 aifs 的并发上限</b>：已拉满到 256，实际并发由 RAM 预算 24576 MiB 兜底</td><td>这三项要和 <code>--ple-io mmap</code> 一起进才有地方放。已作废的误报：「显式 <code>24576</code> 在新版本会被压到约 15 GiB」是<b>错的</b>——引擎源码注释原话 <em>An explicit value, 0 included, is never touched</em>，那套 quarter 预算只在没显式传值时生效</td></tr>
 <tr><td><code>--vision</code> + <code>vision.gpu</code></td><td>开启 + <code>true</code></td><td>视觉塔放 GPU 才有完整多模态；这台机器上它是显存账里最贵的一项（约 951 MiB 级）</td><td>并发实验臂全靠 <code>vision.gpu=false</code> 腾出那 1.6 GiB，<b>生产装不下</b></td></tr>
 <tr><td><code>--pcie-frac 0</code></td><td><code>0</code></td><td>生产 args 里显式钉死的一项，不留默认行为歧义</td><td>—</td></tr>
 <tr><td><code>--prefill</code></td><td><code>32768</code></td><td>单块 prefill 预算。注意它会在专家缓存分配<b>之前</b>先划走 <code>pair_scratch = 16384 × 20514 B ≈ 320.46 MiB</code> 显存——这正是要配 <code>STRATA_PA_PAIR=0</code> 的原因</td><td>—</td></tr>
-<tr><td>env <code>STRATA_PA_PAIR=0</code></td><td><code>0</code></td><td>直接省掉那 320 MiB pair 缓冲，运行时走备选的 <code>launch_wmma</code> 单查询张量核路径。实测对 prefill 影响约 2–5%，落在重复波动范围内——在 free 只剩 698 MiB 的机器上等于白捡</td><td>早期「关它 prefill 掉 12%」的结论<b>已作废</b>：那是同批实验混进 <code>--mmap-experts</code> 的锅</td></tr>
+<tr><td>env <code>STRATA_PA_PAIR=0</code></td><td><code>0</code></td><td>直接省掉那 320 MiB pair 缓冲，运行时走备选的 <code>launch_wmma</code> 单查询张量核路径。实测对 prefill 影响约 2–5%，落在重复波动范围内——在显存稳态余量只剩几百 MiB 的机器上等于白捡</td><td>早期「关它 prefill 掉 12%」的结论<b>已作废</b>：那是同批实验混进 <code>--mmap-experts</code> 的锅</td></tr>
 <tr><td>env <code>STRATA_NO_ARENA_THP=1</code> · <code>GPU_MAX_HW_QUEUES=16</code></td><td>照抄</td><td>来自 fork 作者的环境开关，本机沿用后实测稳定，属「跟着作者跑过就留住」的项，不是本机逐个 A/B 出来的。三项一起构成生产 env 三件套</td><td><code>GPU_MAX_HW_QUEUES</code> 本机取 16。作者注 gfx1200/1201 上「5 队列比 16 队列省 2–3.6%」，<b>未在本机 gfx1100 验证</b></td></tr>
 </tbody>
 </table>
@@ -266,8 +266,8 @@ WantedBy=multi-user.target</code></pre>
 <tbody>
 <tr>
 <td>1</td>
-<td class="logline">n_ctx 1048576</td>
-<td>不是 <code>1048576</code> → <code>--max-context</code> 没写进引擎实际加载的那份模板 JSON，或改完没重启引擎。生效配置只有一处来源：模板本身。</td>
+<td class="logline">KV streaming: 49152 of 1048576 cells per QSA layer in VRAM</td>
+<td>引擎<b>不单独打 n_ctx 行</b>，上下文总格数就在这一行里（与第 4 条同源、查不同字段）。<code>of 1048576 cells</code> 的 <code>1048576</code> 不是它 → <code>--max-context</code> 没写进引擎实际加载的那份模板 JSON，或改完没重启引擎。生效配置只有一处来源：模板本身。</td>
 </tr>
 <tr>
 <td>2</td>
@@ -276,8 +276,8 @@ WantedBy=multi-user.target</code></pre>
 </tr>
 <tr>
 <td>3</td>
-<td class="logline">698 MiB of VRAM free with everything loaded</td>
-<td>这台机器全加载后的稳态余量，和 <code>--vram-reserve-mib 640</code> 只差 <b>58 MiB</b>。明显低于 640 → 你已经把预留吃穿，运行期会撞换页/图捕获失败；明显高于 698 → 说明有东西没驻进去（最常见是视觉塔没上 GPU，或专家被裁），回头查第 2 条。</td>
+<td class="logline">878 MiB of VRAM free with everything loaded</td>
+<td>当前 main+fix 引擎全加载后的稳态余量，和 <code>--vram-reserve-mib 640</code> 差 <b>238 MiB</b>（旧 build-q4lite 引擎实测是 698 MiB、只差 58 MiB——这个数随引擎 build 变，对不上先核对你跑的是哪条线）。明显低于 640 → 你已经把预留吃穿，运行期会撞换页/图捕获失败；明显高于 878 → 说明有东西没驻进去（最常见是视觉塔没上 GPU，或专家被裁），回头查第 2 条。</td>
 </tr>
 <tr>
 <td>4</td>
@@ -442,7 +442,7 @@ WantedBy=multi-user.target</code></pre>
 <p>同一账本的其它定标值：</p>
 <div class="tscroll"><table class="data"><thead><tr><th>项</th><th>值</th><th>状态</th><th>出处</th></tr></thead><tbody><tr><th><code>--kv-resident</code> 硬下限</th><td><strong>32832 格</strong> = max(20480, <code>kVerifyPolicyT</code> 16 × ceil(2051÷4)×4)，不是 20480</td><td>源码坐实</td><td><code>src/core/layer.cpp:1256</code></td></tr><tr><td>1M 正本大小</td><td>日志 <strong>10.31 GiB</strong> vs 公式 1048576 × 10560 B = <strong>10.56 GiB</strong></td><td>差 2.4%，两者并列</td><td><code>ultralong_1m_result.json</code> / <code>kvpool3g_result.json</code></td></tr><tr><th>引擎自报 host memory lock（单流）</th><td>138 blocks / <strong>12.35 GiB</strong></td><td>实测</td><td><code>kvpool3g_result.json</code></td></tr><tr><td>引擎自报 host memory lock（batch2 / 256K 槽）</td><td><strong>18.02 GiB</strong>，多出的 5.67 GiB ≈ 2 × 2.58 GiB</td><td>实测 → <strong>并发槽本来就是流式 KV</strong></td><td>L2S 臂日志 + 12-30 12:45 源码改判</td></tr><tr><th>请求期 KV 换页</th><td><code>92.85% of 3034810 block reads hit VRAM, 874.5 MiB read from RAM</code></td><td>实测 → 有 "read from RAM" 就是在换页</td><td>L2S 臂日志</td></tr><tr><th>GTT 额度</th><td>TTM limit 31.4 GiB、已用 11.9 GiB → 余量 ≈ <strong>19 GiB</strong></td><td>实测</td><td>orig 线启动日志</td></tr><tr><th>专家槽单价</th><td>UD-IQ4_XS <strong>1.6249 MiB/槽</strong> → 10240 = 16.25 GiB</td><td>实测</td><td>orig 线日志</td></tr><tr><th>生产稳态 free</th><td>698 MiB（everything loaded）→ 5 窗 capture 后 <strong>584 MiB</strong>；红线 <strong>512 MiB</strong>（#2065 换页）</td><td>实测</td><td>8080 部署记录</td></tr><tr><th>视觉从 GPU 挪到 CPU 返还</th><td><strong>+951 MiB</strong>（仅本配置线是真钱；换 pack / 配置线后视觉塔可能本来就在 CPU）</td><td>实测</td><td>orig 线 <code>strata-vision</code> 日志</td></tr><tr><th>原版线可支配额</th><td>584 + 951 + 164（驻留 49152→32832）+ 128（垫 640→512）= <strong>1827 MiB</strong></td><td>现算</td><td><code>strata-8080-prod-deploy.md</code></td></tr><tr><th>全专家不动时最大并发 N</th><td>32K 槽 <strong>4 路</strong>（1812，刚好榨干）、128K <strong>3 路</strong>、256K <strong>2 路</strong>、512K <strong>1 路</strong>、1M <strong>0 路</strong>（1956 &gt; 1827）</td><td>由上表推得</td><td>同上</td></tr><tr><th>开 batch-mtp 后</th><td>每槽 +33 MiB（源码推）→ 32K 降到 <strong>3 路</strong>（4 路差 117 MiB ≈ 让出 72 个专家）</td><td>推算</td><td>同上</td></tr><tr><th>每加一路的真实占用</th><td><strong>541 MiB</strong>（引擎自报 0.44 GiB 槽 + 48 MiB drafter）→ 比源码推的 +33 MiB 高一个量级</td><td>实测（老线 batch2 台 free 1032 vs 单流 698，差 334 MiB ÷ 槽数另算）</td><td><code>strata-8080-prod-deploy.md:173</code></td></tr><tr><th>现场能塞几路</th><td>生产 698 ÷ 541 = <strong>1.29 → 只能 1 路</strong>；batch=4 需 ~2164 MiB &gt; 测试台现场 2114 MiB</td><td>实测</td><td>同上</td></tr><tr><th>让专家的换法</th><td><strong>611–615 个专家 = 1 GiB</strong>（两处记录差 4，属同一量级）</td><td>实测</td><td><code>strata-8080-prod-deploy.md:108/130</code></td></tr><tr><th>三者互斥</th><td>1M 槽（10.56 GiB pinned）+ 全专家 10240（16.25 GiB 显存）+ 共享池 <strong>不能同时成立</strong>（10.56 + 16.25 = 26.81 GiB &gt; 可用 ≈23.4 GiB）</td><td>源码 + 额度现算</td><td>同上</td></tr></tbody></table></div>
 <blockquote class="src"><p><strong>出处</strong>：生产部署台账「每槽字节公式修正」一节（上表 6 列即其逐字摘录），外加 kvpool3g / final_solo_1m / ultralong_1m 三臂实测汇总。</p>
-<p><strong>这张表说明了什么</strong>：<strong>"851 MiB/槽"是错的</strong>（那是 512K 槽撑出来的，不是常数）；正确的账是每槽 = 73 MiB 常数 + 1550 B/格，所以<strong>槽长直接决定能开几路</strong>：想让 1M 也并发就得砍专家或砍驻留，而生产现场 free 只有 698 MiB，加一路 541 MiB → 结构上就只够单路。</p></blockquote>
+<p><strong>这张表说明了什么</strong>：<strong>"851 MiB/槽"是错的</strong>（那是 512K 槽撑出来的，不是常数）；正确的账是每槽 = 73 MiB 常数 + 1550 B/格，所以<strong>槽长直接决定能开几路</strong>：想让 1M 也并发就得砍专家或砍驻留，而生产现场 free 只有 698 MiB（旧引擎；main+fix 实测 878 MiB），加一路 541 MiB、两路要 1082 MiB → <strong>结构上仍然只够单路</strong>。</p></blockquote>
 <h6>表8 · 未闭环的现场闸门</h6>
 <div class="tscroll"><table class="data"><thead><tr><th>闸门 / 现象</th><th>读数</th><th>判读</th></tr></thead><tbody><tr><td>D2w（把 ring 从 32832 抬回 49152）</td><td>预置 <code>free ≥ 1500 MiB</code> 才允许改，实测 free <strong>1210</strong> → 该臂被跳过</td><td>事后核算：3 个环各 +16320 格 = <strong>+489 MiB</strong> → 最低 free ≈ <strong>567 MiB</strong>，贴红线</td></tr><tr><td>serve 自检 <code>--parallel 2</code></td><td>装不下 → 打 <code>INFO batch_fit=N</code> 后 <strong>exit 75</strong> 减半重启；被迫流式 → <strong>exit 78</strong>；<code>force_parallel:true</code> 才强开</td><td>没有内置收益模型，只看"是否被迫流式 + 实测槽数"</td></tr><tr><td><code>#2065</code></td><td>free &lt; 512 MiB 会开始换页</td><td>64K 那行 ‼超档 与 C4（free 312）都在这条线以下</td></tr></tbody></table></div>
 <blockquote class="src"><p><strong>出处</strong>：<code>strata-8080-prod-deploy.md</code>、<code>strata-rdna3-concurrency.md</code>，以及 D2w 臂被跳过的运行记录。</p>
@@ -969,7 +969,7 @@ WantedBy=multi-user.target</code></pre></details>
 <tbody>
 <tr><td>代理只实现两个路由</td><td><code>/v1/chat/completions</code> 与 <code>/v1/models</code>。<b>其余 <code>/v1/*</code>（embeddings、images、audio、<code>/v1/completions</code>）走 8080 一律 501</b>。要加这类客户端，要么在代理补路由，要么让这个客户端直连 <code>127.0.0.1:8081</code>。</td></tr>
 <tr><td>槽位并发在这块 24 G 卡上结构性吃亏</td><td>不是引擎写坏了，是账不够：1M 会话锁 10.31 GiB pinned + 专家 arena 16.25 GiB，把并发空间吃光。<b>这台机器上 1M 只能配 1 路。</b>实验臂拿到的 1.3–1.9x 都是「视觉在 CPU + 减驻留 + 压专家槽」换来的，生产形态装不下。引擎始终收口在 <code>127.0.0.1:8081</code>，客户端只能通过公开口进来。</td></tr>
-<tr><td>显存零余量</td><td>稳态 free 698 MiB，与 <code>--vram-reserve-mib 640</code> 只差 58 MiB。加视觉塔、加并发槽、加 MTP 窗口都要先还这 58 MiB。作者另一口径说 512 也测过，对应风险是 #2065 的换页告警；batch 场景建议抬到 704 左右。</td></tr>
+<tr><td>显存余量极薄</td><td>稳态 free 878 MiB（main+fix 实测；旧 build 为 698），与 <code>--vram-reserve-mib 640</code> 差 238 MiB。加视觉塔、加并发槽、加 MTP 窗口都要先还这份余量。作者另一口径说 512 也测过，对应风险是 #2065 的换页告警；batch 场景建议抬到 704 左右。</td></tr>
 <tr><td>未结案 / 未测清单（不得写成已验证）</td><td>XTX 自己的顺序读上限（作者的 637–640 GB/s 是 R9700 平台）；本机缺口分配的逐项实测（<code>STRATA_DECODE_TIMING=1</code> 未跑）；<code>GPU_MAX_HW_QUEUES=16</code> 对本机 decode 的微观影响；<b><code>--spec 4</code></b> 与 <code>--spec-min-p</code> 组合的本机 A/B；换结构化 fixture 后的接受率上限（杠杆最大且不动带宽，未测）；生产口径（默认 <code>suffix_draft=3</code>）的 spec2 vs spec3。</td></tr>
 </tbody>
 </table>

@@ -16,7 +16,7 @@
 <p>AMD 桌面机：<b>Ryzen 7 5700X</b>（65 W 档）· <b>64 GB（2×32 GB）DDR4</b> · <b>Radeon RX 7900 XTX 24 GB（gfx1100）</b>，Ubuntu Server 24.04 裸机。跑社区量化 <b>UD-IQ4_XS</b> 的 <b>Qwen4-35B-A3B</b> MoE，引擎是社区 fork <b>Strata-rdna3</b> 的自编译版（不是官方发行包），对外 OpenAI 兼容接口。</p>
 <p>最终形态：<b>单路 1M 上下文的本地服务</b>——全部 <b>10240</b> 个专家槽驻显存（<b>16.25 GiB</b>），完整 K/V 锁页主机内存（一份 1M 会话 <b>10.31 GiB</b>），显存只留 <b>49152</b> 格缓存环。关键实测：</p>
 <ul>
-<li>单流解码 <b>228–261 tok/s</b>（1024 token 输出口径、prefill 隔离法；输出口径不同数字差 20% 以上，引用必须带口径）。</li>
+<li>真实 agent 负载下引擎侧联测单流解码 <b>266–303 tok/s</b>（稳态约 <b>270</b>）；prefill 隔离法 1024 输出口径为 228–261 tok/s（输出口径不同数字差 20% 以上，引用必须带口径）。</li>
 <li>prefill 稳定 <b>5700–6200 tok/s</b>、与并发路数无关；1M 冷启动约 <b>175–220 s</b>，唯一杠杆是前缀复用（262K 的 TTFT 从 51.6 s 掉到 1.4 s）。</li>
 <li>并发判决：<a href="detail.html#concurrent">≥64K 档开 batch 的聚合只有单路的 0.82–0.93 倍</a>（瓶颈是 prefill 串行，不是解码带宽）→ 拍板维持<b>单路 1M + 上层排队</b>（排队层 aifs）。</li>
 <li>会话缓存并发饿死已修（移植上游 #2255，2026-12-31）：多会话 agent 并发复用率从 ~25%（123008 root-only）拉到 <b>97%+</b>、墙钟快 2–4×，串行/直连不受影响。<b>会话缓存槽位 = aifs 并发上限</b>，已拉满 256（实际由 RAM 24 GiB 兜底）。</li>
@@ -33,17 +33,32 @@
 <li><b>启动与托管</b>：systemd 托管；停服用精确单 PID，<b>严禁按进程组杀</b>（红线第 5 条）。</li>
 <li><b>客户端接入</b>：OpenAI 兼容接口；推理模型 <code>max_tokens</code> 给够（测试 ≥1024，生产 131072 级别），给小了思考会把额度吃光、content 返回 null。</li>
 </ol>
+<p>生产引擎调优参数逐字如下（模型路径类 <code>--pack</code>/<code>--native</code>/<code>--ple-gguf</code>/<code>--expert-profile</code>/<code>--mtp</code> 与环境变量、视觉子配置见 <a href="configs/engine-qwen4-orig.json">configs/engine-qwen4-orig.json</a>；<b>没有 <code>--schedule</code></b>）：</p>
+<pre><code>--expert-cache 10240
+--prefill 32768
+--max-context 1048576
+--kv int8
+--kv-resident 49152
+--pcie-frac 0
+--vram-reserve-mib 640
+--spec 3
+--spec-min-p 0.5
+--conversation-cache-mib 24576
+--conversation-cache-slots 256
+--vision
+--ple-io mmap
+--conversation-cache-min-free-mib 3072</code></pre>
 <p class="note">每步的完整命令、模板全字段、客户端示例：<a href="detail.html#deploy">全录第三节</a>；配置实物：<a href="configs/">configs/</a>。</p>
 </section>
 <section id="fingerprint">
 <h2>验收指纹（怎么确认装对了）</h2>
 <p>五条引擎启动日志，数字必须<b>逐字对上</b>。对不上不是「差不多就行」，每条都指向一个具体错法：</p>
 <ol>
-<li><code>n_ctx 1048576</code> — 不是它 → <code>--max-context</code> 没写进引擎实际加载的那份模板，或改完没重启。</li>
+<li><code>KV streaming: 49152 of 1048576 cells</code> — 引擎不单独打 n_ctx 行，上下文总格数就在这一行里；<code>1048576</code> 不是它 → <code>--max-context</code> 没写进引擎实际加载的那份模板，或改完没重启。</li>
 <li><code>expert cache 10240 slots, 16.25 GiB of VRAM</code> — 槽数变少 → 引擎按剩余显存自动裁了专家（被裁的每次路由回 CPU 算）；GiB ≠ 16.25 → 你用的 pack 不是同一份（槽单价随 pack 变）。</li>
-<li><code>698 MiB of VRAM free with everything loaded</code> — 本机全加载稳态余量。明显低于 640 → 预留被吃穿；明显高于 → 有东西没驻进去（最常见：视觉塔没上 GPU，或专家被裁）。</li>
+<li><code>878 MiB of VRAM free with everything loaded</code> — 当前 main+fix 全加载稳态余量（旧 build 为 698）。明显低于 640 → 预留被吃穿；明显高于 → 有东西没驻进去（最常见：视觉塔没上 GPU，或专家被裁）。</li>
 <li><code>KV streaming: 49152 of 1048576 cells … 10.31 GiB of pinned RAM</code> — 49152 不对 → <code>--kv-resident</code> 没生效；10.31 GiB 出现 = 1M 完整 K/V 锁页这条路走通了。</li>
-<li><code>host memory lock: … 0 failures … limit unlimited</code> — failures 非 0 → 锁页上限没放开（回第 1 条）或内存真见底。</li>
+<li><code>host memory lock: … 0 failures … limit unlimited</code> — failures 非 0 → 锁页上限没放开（回部署要点「系统前置」放开 <code>ulimit -l</code>）或内存真见底。</li>
 </ol>
 <p class="note">完整对照表（含每条的对不上含义）：<a href="detail.html#fingerprint">全录第四节</a>。</p>
 </section>

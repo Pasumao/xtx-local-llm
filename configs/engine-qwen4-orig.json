@@ -1,5 +1,5 @@
 {
- "exe": "/srv/llm/strata-src/Strata-rdna3/build-q4lite/strata",
+ "exe": "/srv/llm/strata-src/main-orig/build-main/strata",
  "args": [
   "--pack",
   "/srv/llm/.local/share/strata/Strata-data/packs/qwen4-35b-a3b-ud-iq4_xs",
@@ -62,7 +62,8 @@
  "env": {
   "STRATA_NO_ARENA_THP": "1",
   "GPU_MAX_HW_QUEUES": "16",
-  "STRATA_PA_PAIR": "0"
+  "STRATA_PA_PAIR": "0",
+  "STRATA_FORCE_TAKE": "1"
  },
  "vision": {
   "exe": "/srv/llm/.local/share/strata/components/shapes/q4_lite/engine/0.1.93-linux-x86_64-hip-rx7900/strata-vision-hip",
