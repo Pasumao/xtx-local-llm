@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-<header class="hero"><div class="wrap"><h1>一块 7900 XTX 上的 1M 上下文</h1><p class="sub">Strata-rdna3 + Qwen4-35B-A3B（UD-IQ4_XS）在本机的<b>生产配置、实测数据、走过的坑</b>。本页是摘要：部署要点、验收指纹、红线，各只留几条。<b>完整十节实录在 <a href="detail.html">detail.html</a></b>。</p><p class="meta">取证日期 2026-12-30 · 所有数字来自本机 jsonl / 引擎日志实测 · 标识已脱敏（主机名、家目录、内网 IP 泛化；端口 / 进程名 / 文件名 / 参数 / 日志原文保持真实）</p><p class="tocnote">摘要页刻意做小，方便 AI 读取不吃满上下文；引用数字请以 <a href="data/">data/</a> 账本和 <a href="detail.html">detail.html</a> 全录为准。配置实物在 <a href="configs/">configs/</a>。</p></div></header>
+<header class="hero"><div class="wrap"><h1>一块 7900 XTX 上的 1M 上下文</h1><p class="sub">Strata-rdna3 + Qwen4-35B-A3B（UD-IQ4_XS）在本机的<b>生产配置、实测数据、走过的坑</b>。本页是摘要：部署要点、验收指纹、红线，各只留几条。<b>完整十节实录在 <a href="detail.html">detail.html</a></b>。</p><p class="meta">取证日期 2026-12-30 · 2026-12-31 更新（+#2255 并发饿死修复、会话缓存槽位拉满） · 所有数字来自本机 jsonl / 引擎日志实测 · 标识已脱敏（主机名、家目录、内网 IP 泛化；端口 / 进程名 / 文件名 / 参数 / 日志原文保持真实）</p><p class="tocnote">摘要页刻意做小，方便 AI 读取不吃满上下文；引用数字请以 <a href="data/">data/</a> 账本和 <a href="detail.html">detail.html</a> 全录为准。配置实物在 <a href="configs/">configs/</a>。</p></div></header>
 <nav class="toc" id="toc"><div class="wrap"><a href="#what"><span>跑成了什么</span></a><a href="#steps"><span>部署要点</span></a><a href="#fingerprint"><span>验收指纹</span></a><a href="#redlines"><span>红线</span></a><a href="#more"><span>更多去哪看</span></a></div></nav>
 <main class="wrap">
 <section id="what">
@@ -19,6 +19,7 @@
 <li>单流解码 <b>228–261 tok/s</b>（1024 token 输出口径、prefill 隔离法；输出口径不同数字差 20% 以上，引用必须带口径）。</li>
 <li>prefill 稳定 <b>5700–6200 tok/s</b>、与并发路数无关；1M 冷启动约 <b>175–220 s</b>，唯一杠杆是前缀复用（262K 的 TTFT 从 51.6 s 掉到 1.4 s）。</li>
 <li>并发判决：<a href="detail.html#concurrent">≥64K 档开 batch 的聚合只有单路的 0.82–0.93 倍</a>（瓶颈是 prefill 串行，不是解码带宽）→ 拍板维持<b>单路 1M + 上层排队</b>（排队层 aifs）。</li>
+<li>会话缓存并发饿死已修（移植上游 #2255，2026-12-31）：多会话 agent 并发复用率从 ~25%（123008 root-only）拉到 <b>97%+</b>、墙钟快 2–4×，串行/直连不受影响。<b>会话缓存槽位 = aifs 并发上限</b>，已拉满 256（实际由 RAM 24 GiB 兜底）。</li>
 </ul>
 <p class="note">一句话结论：在这块 24 G 卡上，「1M 窗口 + 全专家驻留」和「多槽并发」在内存账上是<b>互斥的</b>，不是调参能调和的。完整台架与推导见 <a href="detail.html#data">全录第六节</a> 和 <a href="data/concurrency.json">data/concurrency.json</a>。</p>
 </section>

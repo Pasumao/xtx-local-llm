@@ -1,0 +1,68 @@
+{
+  "topic": "会话缓存并发饿死修复（移植上游 #2255）前后对照账本",
+  "date": "2026-12-31",
+  "measured": true,
+  "engine": "Strata-rdna3 main(4d3b7d1a) + 移植上游 Niko1221/Strata #2255；q4_lite 几何、HIP/gfx1100 自编译",
+  "hardware": "AMD RX 7900 XTX 24GB（gfx1100）单卡",
+  "model": "Qwen4-35B-A3B UD-IQ4_XS（orig 线），1M 上下文，单路（无 batch），MTP spec3",
+  "workload": "固定流程基准 t3：4 个并发 agent 会话 × 每会话 30 工具调用，aifs 路由",
+
+  "bug": {
+    "name": "会话缓存并发饿死（starvation）",
+    "mechanism": "每个停放的会话都持有 pinned 的系统提示词根；槽位被 pinned 条目占满后 evict_oldest() 跳过全部 pinned、返回 false，make_room() 拒绝腾地方，新会话快照停不进去被 skip",
+    "misleading_log": "skip 时日志打『snapshot N MiB exceeds available budget』，像字节预算不足，实际字节峰值 ~3.2 GiB 远低于 24 GiB 预算——本质是无可驱逐条目",
+    "scope": "单路（batch=1）+ 多会话 agent 负载即触发；与引擎级 batch 并发是两回事"
+  },
+  "fix": {
+    "upstream": "Niko1221/Strata #2255（本 fork 的 conversation_cache.hpp 停在移植前版本）",
+    "change": "sticky(i)=最新 pinned 条目或 guarded donor；evict_oldest() 加第二遍：无非 pinned 可驱逐时驱逐最老 pinned、保留最新 pinned（查询要回来的共享前缀）；make_room 的 stays 改用 sticky(i)",
+    "footprint": "仅 include/strata/core/conversation_cache.hpp，25 增 3 删；不动 API/配置/生成结果",
+    "pr": "https://github.com/nicejunjie/Strata-rdna3/pull/72"
+  },
+
+  "isolated_t3_parallel": {
+    "note": "t3-aifs-parallel 同条件单跑隔离验证（排除连发热缓存干扰）",
+    "before_main_original": {
+      "reuse_pct": [24.5, 25.6],
+      "cacheRead": 123008,
+      "cacheRead_note": "root-only（只能复用系统提示词根）",
+      "skip_parking": 124,
+      "restored_take": 0,
+      "wall_s": 302.6
+    },
+    "after_with_fix": {
+      "reuse_pct": [96.5, 97.3],
+      "cacheRead_range": [490000, 1050000],
+      "skip_parking": 0,
+      "restored_take": 122,
+      "wall_s": 186.7
+    }
+  },
+
+  "full_matrix_9runs": {
+    "note": "固定流程基准 9 跑（t1/t2/t3 × aifs串行/aifs并发/direct串行），修复后 vs 最初旧版；两侧同为 9 跑连发口径",
+    "parallel_before_after": {
+      "t1": {"old_cacheRead": 123008, "new_cacheRead": 264000, "old_wall_s": 146.1, "new_wall_s": 65.6, "speedup": 2.2},
+      "t2": {"old_cacheRead": 123008, "new_cacheRead": 284000, "old_wall_s": 166.1, "new_wall_s": 70.6, "speedup": 2.4},
+      "t3": {"old_cacheRead": 123008, "new_cacheRead_range": [536000, 1100000], "old_wall_s": 332.7, "new_wall_s": 80.6, "speedup": 4.1}
+    },
+    "parallel_reuse_after": "三任务并发复用率全部 97-98%（旧版全为 123008 root-only）",
+    "serial_and_direct_unchanged": "aifs-serial 与 direct-serial 修复前后复用率均 97-98%、墙钟基本不变——修复只动并发驱逐路径，不碰正常路径",
+    "same_task_wall_after_fix_s": {
+      "t1": {"aifs_serial": 100.0, "aifs_parallel": 65.6, "direct_serial": 100.0},
+      "t2": {"aifs_serial": 80.0, "aifs_parallel": 70.6, "direct_serial": 85.0},
+      "t3": {"aifs_serial": 115.0, "aifs_parallel": 80.6, "direct_serial": 120.0}
+    },
+    "acceptance": "9 跑全过（每跑 120/120 工具调用、全部 completed、零工具错误）"
+  },
+
+  "slot_as_concurrency_ceiling": {
+    "param": "--conversation-cache-slots",
+    "meaning": "会话缓存槽位 = 引擎能同时停放/恢复多少个会话的上下文 = aifs 并发上限；槽满即触发饿死（修复前）",
+    "current": 256,
+    "note": "已拉满到 256，槽位本身不再是瓶颈；实际能停放的会话数由 RAM 预算（--conversation-cache-mib 24576，24 GiB）兜底"
+  },
+
+  "caliber": "复用率=cacheRead/(cacheRead+fresh)；墙钟：串行=4 会话顺序总时长、并发=4 会话齐发总时长；跨引擎版本数字只并列不相除；推算值显式标注",
+  "source": "本机 jsonl / 引擎日志实测（固定流程基准驱动 benchmark_driver + aifs 网关审计）"
+}

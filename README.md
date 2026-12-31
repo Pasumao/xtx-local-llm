@@ -4,6 +4,8 @@
 （UD-IQ4_XS）的生产记录。内容只有三块：**配置、实测数据、走过的坑**，
 外加一份「照做能跑」的部署清单和五条验收指纹。
 
+> **2026-12-31 更新**：生产引擎升级到 main（`4d3b7d1a`）+ 移植上游 #2255 修复（会话缓存并发饿死，多会话 agent 并发复用率 25%→97%）；新增账本 `data/conversation-cache-fix.json`；会话缓存槽位拉满 256（= aifs 并发上限）。详见 [detail.html 第二节](detail.html#concurrent)。
+
 - 站点入口：`index.html`（**摘要页**，刻意做小，方便 AI 读取不吃满上下文）+
   `detail.html`（全录十节 + 锚点导航，完整实测账本、坑、配置附录都在这里）
 - 线上地址：`https://pasumao.github.io/xtx-local-llm/`
@@ -17,7 +19,7 @@ index.html          摘要页（跑成了什么 / 部署要点 / 验收指纹 / 
 detail.html         全录十节（自包含：图表是预生成的内联 SVG，无 CDN、无 JS 依赖）
 assets/style.css    样式
 configs/            真机逐字抓取后脱敏的在跑配置（7 个文件 + 说明 + index.html）
-data/               机器可读实测账本（4 个 JSON + index.html）
+data/               机器可读实测账本（5 个 JSON + index.html）
 README.md           本文件
 ```
 

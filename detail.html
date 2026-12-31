@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-<header class="hero"><div class="wrap"><h1>一块 7900 XTX 上的 1M 上下文</h1><p class="sub">Strata-rdna3 + Qwen4-35B-A3B（UD-IQ4_XS）在本机的<b>生产配置、实测数据、走过的坑</b>。目标只有一个：照着这份文档，你能把它部署出来，并用同样的验收指纹确认装对了。</p><p class="meta">取证日期 2026-12-30 · 所有数字来自本机 jsonl / 引擎日志实测 · 标识已脱敏（主机名、家目录、内网 IP 泛化；端口 / 进程名 / 文件名 / 参数 / 日志原文保持真实）</p><p class="tocnote">本页是全录（十节完整内容）；<a href="index.html">返回首页摘要</a>。配置实物在 <a href="configs/">configs/</a>，机器可读账本在 <a href="data/">data/</a>。</p></div></header>
+<header class="hero"><div class="wrap"><h1>一块 7900 XTX 上的 1M 上下文</h1><p class="sub">Strata-rdna3 + Qwen4-35B-A3B（UD-IQ4_XS）在本机的<b>生产配置、实测数据、走过的坑</b>。目标只有一个：照着这份文档，你能把它部署出来，并用同样的验收指纹确认装对了。</p><p class="meta">取证日期 2026-12-30 · 2026-12-31 更新（生产引擎升级到 main + #2255 修复、会话缓存槽位拉满 256，见第二节） · 所有数字来自本机 jsonl / 引擎日志实测 · 标识已脱敏（主机名、家目录、内网 IP 泛化；端口 / 进程名 / 文件名 / 参数 / 日志原文保持真实）</p><p class="tocnote">本页是全录（十节完整内容）；<a href="index.html">返回首页摘要</a>。配置实物在 <a href="configs/">configs/</a>，机器可读账本在 <a href="data/">data/</a>。</p></div></header>
 <nav class="toc" id="toc"><div class="wrap"><a href="index.html"><b>← 首页摘要</b></a><a href="#intro"><span>一 · 跑成了什么</span></a><a href="#concurrent"><span>二 · 如果想并发怎么办</span></a><a href="#deploy"><span>三 · 部署步骤</span></a><a href="#fingerprint"><span>四 · 验收指纹</span></a><a href="#why"><span>五 · 为什么这么选</span></a><a href="#data"><span>六 · 实测账本</span></a><a href="#pitfalls"><span>七 · 走过的坑</span></a><a href="#redlines"><span>八 · 红线</span></a><a href="#configs"><span>九 · 配置附录</span></a><a href="#rollback"><span>十 · 回滚与边界</span></a></div></nav>
 <main class="wrap">
 <section id="intro">
@@ -73,6 +73,18 @@
 <li><b>边界</b>：只实现 <code>/v1/chat/completions</code> 与 <code>/v1/models</code> 两条路由，其余 <code>/v1/*</code> 一律返回 501；上游非 2xx（含 429）原样透传，不做内部重试吸收。</li>
 <li>六项判据的完整读数（代理侧 2358 / 引擎侧 2351 次采样 maxRunning=1、32 项计算值逐字相符、审计 98 行零丢失）见第六节 6.5，机器可读账本 <a href="data/io-scheduler.json"><code>data/io-scheduler.json</code></a>。</li>
 </ul>
+
+<h3>路 B 的隐藏坑：会话缓存并发饿死（已修，移植上游 #2255）</h3>
+<p>路 B（单路 + aifs 排队）在多会话 agent 负载下还有一个<b>引擎本身</b>的坑，跟开不开 batch 无关：<b>会话缓存的并发饿死</b>。每个停放的会话都持有一个 pinned 的系统提示词根；当槽位被这些 pinned 条目占满后，<code>evict_oldest()</code> 找不到可驱逐的条目、返回 false，<code>make_room()</code> 拒绝腾地方，<b>新会话的快照停不进去、被 skip 掉</b>——每会话只能复用系统提示词那个根（cacheRead 钉死在 <b>123008</b>），并发复用率掉到 ~25%，墙钟被大量 fresh token 重算拖长。日志那句「snapshot N MiB exceeds available budget」措辞误导：字节峰值才 ~3.2 GiB，远低于 24 GiB 预算，本质是「无可驱逐条目」不是「预算不够」。</p>
+<p>上游 Niko1221/Strata 的 <b>#2255</b> 修的正是这个（本 fork 的 <code>conversation_cache.hpp</code> 停在移植前的版本）。移植修复（<code>sticky</code>/<code>newest_pinned</code> + 两遍驱逐：无非 pinned 可驱逐时驱逐最老 pinned、保留最新 pinned 的共享前缀）后，同条件 t3 并发隔离验证：</p>
+<div class="tscroll"><table class="data">
+<thead><tr><th></th><th>并发复用率</th><th>cacheRead</th><th>skip_parking</th><th>restored</th><th>墙钟</th></tr></thead>
+<tbody>
+<tr><th>修复前（main 原版）</th><td class="num">24.5–25.6%</td><td class="num">123008（root-only）</td><td class="num">124</td><td class="num">0</td><td class="num">302.6 s</td></tr>
+<tr><th>修复后（+ #2255）</th><td class="num"><strong>96.5–97.3%</strong></td><td class="num">49万–105万</td><td class="num"><strong>0</strong></td><td class="num"><strong>122</strong></td><td class="num"><strong>186.7 s</strong></td></tr>
+</tbody></table></div>
+<p>全矩阵 9 跑复核（t1/t2/t3 × 串行/并发/直连）：三个任务的<b>并发</b>复用率全部从 123008 root-only 拉到 <b>97–98%</b>、墙钟快 <b>2.2–4.1×</b>；<b>串行与直连路径不受影响</b>（修复前后都 97–98%）——修复精准只动并发驱逐这一条路，不碰正常路径。9 跑验收全过（120/120 工具调用）。机器可读账本 <a href="data/conversation-cache-fix.json"><code>data/conversation-cache-fix.json</code></a>。</p>
+<p class="note"><b>会话缓存槽位 = aifs 的并发上限</b>：<code>--conversation-cache-slots</code> 决定引擎能同时停放/恢复多少个会话的上下文——槽满即触发上面的饿死。已拉满到 <b>256</b>，槽位本身不再是瓶颈；实际能停放的会话数由 RAM 预算（<code>--conversation-cache-mib 24576</code>，24 GiB）兜底。aifs 并发能放多少会话，天花板就落在这。</p>
 </section>
 
 <section id="deploy">

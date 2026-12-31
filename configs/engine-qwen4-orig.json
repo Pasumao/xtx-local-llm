@@ -34,7 +34,7 @@
   "--conversation-cache-mib",
   "24576",
   "--conversation-cache-slots",
-  "12",
+  "256",
   "--vision",
   "--ple-io",
   "mmap",
